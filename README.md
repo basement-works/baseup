@@ -1,81 +1,97 @@
-# BaseUp — Backup Database Otomatis
+# BaseUp — by basement.
 
-Aplikasi desktop (Windows) untuk backup **MySQL / MariaDB** dan **PostgreSQL** secara otomatis
-ke file **.sql** lengkap (struktur + data + view + trigger + procedure/function + event).
+Aplikasi desktop Windows untuk **backup otomatis database dan folder sistem** dalam satu tempat.
 
-- Backup **satu database** atau **banyak database** sekaligus (atau "semua database", termasuk database baru yang dibuat nanti).
-- **Folder penyimpanan bebas**: lokal, drive eksternal, folder jaringan (`\\NAS\backup`), atau folder Google Drive/OneDrive.
-- **Jadwal fleksibel**: sekali, tiap N menit/jam/hari, harian (bisa beberapa jam per hari), mingguan (pilih hari), bulanan (tanggal tertentu / hari terakhir), plus tanggal mulai berlaku.
-- **Retensi otomatis**: simpan N backup terakhir atau hapus yang lebih lama dari N hari.
-- Opsi kompres `.sql.gz`, `DROP TABLE`, `CREATE DATABASE`, hapus `DEFINER`.
-- Riwayat, progress real-time, notifikasi Windows, tema terang/gelap.
+**Backup Database** → file `.sql` lengkap (struktur + data + view + trigger + procedure/function + event)
+
+| Database | Engine |
+|---|---|
+| MySQL / MariaDB | Bawaan (tanpa instalasi tambahan), opsional `mysqldump` |
+| PostgreSQL | `pg_dump` (format plain SQL) |
+| SQLite | Bawaan (`node:sqlite`), aman untuk mode WAL; satu file atau satu folder berisi banyak file `.db` |
+
+**Backup Folder & File** → misalnya `C:\xampp\htdocs\app`, folder dokumen, atau konfigurasi server
+
+- **Arsip ZIP bertanggal**: satu `.zip` per backup (ZIP64, nama UTF-8), dengan retensi N versi.
+- **Mirror**: salinan 1:1 yang selalu terbaru. Hanya file yang berubah yang disalin, dan file yang dihapus di sumber bisa ikut dihapus.
+- **Pengecualian**: pola seperti `node_modules`, `*.log`, `storage/cache`.
+- **File terkunci**: file yang sedang dipakai program lain dilewati dan dicatat sebagai peringatan, bukan menggagalkan seluruh backup.
+
+**Lainnya**
+- **Jadwal**: sekali, interval (menit/jam/hari), harian (beberapa jam per hari), mingguan, bulanan, plus tanggal mulai berlaku dan pratinjau 5 jadwal berikutnya.
+- **Single & multi database**: satu, beberapa, atau "semua database" (database baru ikut otomatis).
+- **Retensi otomatis**: N backup terakhir atau N hari.
+- **Notifikasi**:
+  - Notifikasi Windows dan pusat notifikasi (ikon lonceng) untuk backup berhasil, gagal, atau sebagian.
+  - **Pemeriksaan berkala** koneksi database dan folder sumber/tujuan, dengan pemberitahuan saat bermasalah dan saat pulih.
+- **Riwayat lengkap**: per item, lokasi file, ukuran, durasi, dan file yang dilewati.
+- **Tampilan**: tema terang/gelap dengan font Geist & Geist Mono (offline).
 
 ## Menjalankan
 
-Butuh Node.js 18+.
-
 ```bash
-npm install
-npm start
+pnpm install
+pnpm start
 ```
 
-Membuat installer `.exe` (hasil di folder `dist/`):
+Membuat installer (hasil di `release/`):
 
 ```bash
-npm run dist
+pnpm dist
 ```
 
-## Bagaimana backup tetap berjalan saat aplikasi ditutup?
+Membuat ulang ikon dari `assets/logo.svg`:
 
-Scheduler backup terpisah dari jendela aplikasi. Ada dua mode (atur di **Pengaturan → Layanan latar belakang**):
+```bash
+pnpm icons
+```
+
+## Backup tetap berjalan saat aplikasi ditutup
+
+Scheduler terpisah dari jendela. Atur di **Pengaturan → Layanan latar belakang**:
 
 | Mode | Cara kerja | Cocok untuk |
 |---|---|---|
-| **Tray** (default) | Menutup jendela (×) hanya menyembunyikan aplikasi ke system tray; scheduler tetap jalan. Aplikasi otomatis aktif saat login Windows. | PC / laptop pribadi |
-| **Service Windows** | Didaftarkan ke Task Scheduler sebagai akun **SYSTEM**, berjalan sejak komputer menyala — **tanpa perlu login dan tanpa aplikasi dibuka**. Otomatis restart bila mati. Perlu izin Administrator sekali saat memasang. | Server |
+| **Tray** (default) | Tombol × hanya menyembunyikan ke system tray; aktif otomatis saat login Windows. | PC / laptop |
+| **Service Windows** | Task Scheduler sebagai akun **SYSTEM**, berjalan sejak komputer menyala, tanpa login, dan tanpa aplikasi dibuka. Restart otomatis bila mati. | Server |
 
-Hanya **satu** scheduler yang aktif pada satu waktu (dikunci lewat `engine.lock`), jadi tidak ada backup ganda.
-Jika service terpasang, aplikasi desktop otomatis menyerahkan scheduler ke service dan hanya berfungsi sebagai panel kontrol.
+Hanya **satu** scheduler aktif pada satu waktu (`engine.lock`), jadi tidak ada backup ganda. Bila service terpasang, aplikasi desktop menyerahkan jadwal ke service dan berfungsi sebagai panel kontrol.
 
-> Catatan service: akun SYSTEM tidak bisa melihat drive jaringan yang di-*map* (mis. `Z:`). Gunakan path UNC seperti `\\server\folder`.
-
-Mode headless juga bisa dijalankan manual: `npm run agent` (Node) atau `BaseUp.exe --agent`.
-
-## Engine backup
-
-- **MySQL/MariaDB** — engine bawaan (tanpa perlu `mysqldump`): transaksi konsisten (`REPEATABLE READ` + consistent snapshot), data biner sebagai hex, kolom generated dilewati, timezone `+00:00`, view diurutkan sesuai dependensi.
-  Opsional: pakai `mysqldump` resmi (dideteksi otomatis dari XAMPP, Laragon, MySQL Server, MariaDB, atau PATH).
-- **PostgreSQL** — memakai `pg_dump` (format plain SQL). Install PostgreSQL client tools bila belum ada.
-
-File ditulis sebagai `.part` lalu di-*rename* setelah selesai, sehingga backup yang gagal/terputus tidak meninggalkan file rusak.
-
-Nama file: `<folder>/<database>/<database>_YYYY-MM-DD_HH-mm-ss.sql[.gz]`
+> Akun SYSTEM tidak bisa membaca drive jaringan yang di-*map* (mis. `Z:`). Gunakan path UNC seperti `\\server\folder`.
+>
+> Notifikasi Windows tampil selama aplikasi (tray) berjalan. Event dari service tetap tercatat dan muncul saat aplikasi dibuka.
 
 ## Data aplikasi
 
-Semua konfigurasi disimpan di `C:\ProgramData\BaseUp` (bisa diubah dengan env `BASEUP_DATA_DIR`):
+`C:\ProgramData\BaseUp` (bisa diubah lewat env `BASEUP_DATA_DIR`):
 
-- `config.json` — koneksi (password terenkripsi AES-256-GCM), jadwal, pengaturan
-- `state.json` — waktu backup berikutnya/terakhir per jadwal
-- `history.jsonl` — riwayat backup
-- `logs/` — log engine
-- `queue/` — perintah dari UI ke scheduler (mis. "backup sekarang")
+| File | Isi |
+|---|---|
+| `config.json` | koneksi (password terenkripsi AES-256-GCM), jadwal, pengaturan |
+| `state.json` | waktu backup berikutnya/terakhir |
+| `status.json` | progress backup yang sedang berjalan |
+| `health.json` | hasil pemeriksaan koneksi & folder |
+| `history.jsonl` | riwayat backup |
+| `events.jsonl` | notifikasi |
+| `logs/` | log engine |
+| `queue/` | perintah UI → scheduler |
 
 ## Struktur kode
 
 ```
 src/
-  main.js            proses utama Electron (window, tray, IPC, auto-start)
-  agent.js           mode headless / service
-  service.js         pasang/copot service Windows (Task Scheduler)
-  preload.js         jembatan API aman ke UI
+  main.js              proses utama Electron (window, tray, IPC, notifikasi)
+  agent.js             mode headless / service (--agent)
+  service.js           pasang/copot service Windows
   core/
-    engine.js        scheduler + eksekusi backup + retensi + lock
-    schedule.js      perhitungan jadwal (dipakai engine & UI)
-    store.js         penyimpanan file, enkripsi, riwayat, log
-    writer.js        penulis file (gzip + backpressure)
-    tools.js         deteksi & eksekusi mysqldump / pg_dump
-    drivers/mysql.js, drivers/postgres.js
-  renderer/          UI (HTML/CSS/JS tanpa framework)
-scripts/make-icon.js membuat ikon PNG
+    engine.js          scheduler, lock, eksekusi job, health check, event
+    runners/database.js  job database   runners/files.js  job folder (ZIP / mirror)
+    drivers/           mysql.js, postgres.js, sqlite.js
+    zip.js             penulis ZIP streaming + ZIP64
+    fswalk.js          pemindai folder + pola pengecualian
+    health.js          pemeriksaan koneksi & folder
+    schedule.js        perhitungan jadwal (dipakai engine & UI)
+    store.js, util.js, writer.js, tools.js
+  renderer/            UI (HTML/CSS/JS tanpa framework; render via DOM morph)
+assets/                logo.svg, ikon, font Geist (OFL)
 ```

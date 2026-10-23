@@ -1,0 +1,211 @@
+"use strict";
+// Menjalankan job backup folder/file sistem.
+//   mode "zip"    : semua folder sumber dikemas jadi satu arsip .zip bertanggal (ada retensi)
+//   mode "mirror" : salinan 1:1 yang selalu terbaru; hanya file berubah yang disalin
+const fs = require("fs");
+const path = require("path");
+const { DumpWriter } = require("../writer");
+const { ZipWriter } = require("../zip");
+const { scan, compileExcludes } = require("../fswalk");
+const { stamp, safeName, applyRetention, cleanStaleParts } = require("../util");
+
+// Ekstensi yang sudah terkompres: disimpan tanpa kompresi ulang (lebih cepat).
+const PRECOMPRESSED = /\.(zip|gz|tgz|bz2|xz|7z|rar|zst|jpe?g|png|gif|webp|avif|heic|mp4|mkv|mov|avi|mp3|aac|ogg|flac|woff2?|pdf|docx|xlsx|pptx|jar|apk)$/i;
+const LEVELS = { store: 0, fast: 1, normal: 6, max: 9 };
+const MAX_WARNINGS = 200;
+
+// Label folder sumber di dalam arsip/tujuan (nama folder, dibuat unik).
+function sourceLabels(sources) {
+  const used = new Map();
+  return sources.map((s) => {
+    let base = safeName(path.basename(path.resolve(s)) || s.replace(/[:\\/]+/g, "_"));
+    const n = (used.get(base.toLowerCase()) || 0) + 1;
+    used.set(base.toLowerCase(), n);
+    return n > 1 ? `${base}_${n}` : base;
+  });
+}
+
+async function scanAll(job, ctx, warn) {
+  const sources = (job.sources || []).map((s) => String(s).trim()).filter(Boolean);
+  if (!sources.length) throw new Error("Belum ada folder sumber yang dipilih.");
+  const labels = sourceLabels(sources);
+  const result = [];
+  let files = 0;
+  let bytes = 0;
+  for (let i = 0; i < sources.length; i++) {
+    try {
+      await fs.promises.access(sources[i], fs.constants.R_OK);
+    } catch {
+      result.push({ source: sources[i], label: labels[i], error: `Folder tidak ditemukan atau tidak bisa diakses: ${sources[i]}` });
+      continue;
+    }
+    const r = await scan(sources[i], job.excludes, {
+      signal: ctx.signal,
+      onProgress: (p) => ctx.progress({ phase: "scan", label: labels[i], files: files + p.files, totalBytes: bytes + p.bytes }),
+    });
+    r.warnings.forEach((w) => warn(`${labels[i]}/${w}`));
+    files += r.files.length;
+    bytes += r.totalBytes;
+    result.push({ source: sources[i], label: labels[i], ...r });
+  }
+  ctx.progress({ phase: "scan", files, totalBytes: bytes }, true);
+  return { list: result, files, bytes };
+}
+
+async function runZip(job, cfg, ctx, scanned, warn) {
+  const root = job.destination || cfg.settings.defaultDestination;
+  const prefix = safeName(job.name);
+  await fs.promises.mkdir(root, { recursive: true });
+  cleanStaleParts(root, prefix);
+  const finalPath = path.join(root, `${prefix}_${stamp()}.zip`);
+  const partPath = finalPath + ".part";
+  const level = LEVELS[(job.options || {}).compression] ?? 6;
+  const t0 = Date.now();
+  const item = { name: path.basename(finalPath), path: finalPath, size: 0, ok: false, error: null, fileCount: 0, skipped: 0 };
+  const writer = new DumpWriter(partPath);
+  const zip = new ZipWriter(writer);
+  let done = 0;
+  let doneBytes = 0;
+  try {
+    for (const src of scanned.list) {
+      if (src.error) continue;
+      for (const f of src.files) {
+        if (ctx.signal.aborted) throw new Error("Dibatalkan");
+        const name = `${src.label}/${f.rel}`;
+        ctx.progress({ phase: "pack", current: name, done, total: scanned.files, bytes: doneBytes, totalBytes: scanned.bytes, archiveBytes: writer.bytes });
+        const r = await zip.addFile(f.abs, name, {
+          size: f.size,
+          mtimeMs: f.mtimeMs,
+          level: PRECOMPRESSED.test(f.rel) ? 0 : level,
+          signal: ctx.signal,
+          onBytes: (n) => {
+            doneBytes += n;
+          },
+        });
+        done++;
+        if (!r.ok) {
+          item.skipped++;
+          warn(`${name}: dilewati (${r.error})`);
+        } else {
+          item.fileCount++;
+          if (r.partial) warn(`${name}: ${r.error}`);
+        }
+      }
+      for (const d of src.emptyDirs) await zip.addDirectory(`${src.label}/${d}`);
+    }
+    await zip.finish();
+    await writer.close();
+    fs.renameSync(partPath, finalPath);
+    item.size = fs.statSync(finalPath).size;
+    item.ok = true;
+    item.removed = applyRetention(root, prefix, "\\.zip", job.retention);
+  } catch (e) {
+    writer.destroy();
+    await new Promise((r) => setTimeout(r, 100));
+    try {
+      fs.unlinkSync(partPath);
+    } catch {}
+    item.error = ctx.signal.aborted ? "Dibatalkan" : e.message;
+  }
+  item.durationMs = Date.now() - t0;
+  return [item];
+}
+
+async function walkDest(dir, base = "") {
+  const out = [];
+  let entries = [];
+  try {
+    entries = await fs.promises.readdir(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const d of entries) {
+    const rel = base ? `${base}/${d.name}` : d.name;
+    if (d.isDirectory()) out.push(...(await walkDest(path.join(dir, d.name), rel)));
+    else if (d.isFile()) out.push(rel);
+  }
+  return out;
+}
+
+async function runMirror(job, cfg, ctx, scanned, warn) {
+  const root = job.destination || cfg.settings.defaultDestination;
+  const opt = job.options || {};
+  const excluded = compileExcludes(job.excludes);
+  const items = [];
+  let done = 0;
+  let doneBytes = 0;
+  for (const src of scanned.list) {
+    const t0 = Date.now();
+    const target = path.join(root, src.label);
+    const item = { name: src.label, path: target, size: 0, ok: false, error: src.error || null, fileCount: 0, copied: 0, unchanged: 0, deleted: 0, skipped: 0 };
+    if (src.error) {
+      items.push(item);
+      continue;
+    }
+    try {
+      for (const f of src.files) {
+        if (ctx.signal.aborted) throw new Error("Dibatalkan");
+        ctx.progress({ phase: "copy", current: `${src.label}/${f.rel}`, done, total: scanned.files, bytes: doneBytes, totalBytes: scanned.bytes });
+        const dest = path.join(target, ...f.rel.split("/"));
+        let same = false;
+        try {
+          const ds = await fs.promises.stat(dest);
+          same = ds.size === f.size && Math.abs(ds.mtimeMs - f.mtimeMs) < 2000;
+        } catch {}
+        if (same) item.unchanged++;
+        else {
+          try {
+            await fs.promises.mkdir(path.dirname(dest), { recursive: true });
+            await fs.promises.copyFile(f.abs, dest);
+            await fs.promises.utimes(dest, new Date(), new Date(f.mtimeMs));
+            item.copied++;
+          } catch (e) {
+            item.skipped++;
+            warn(`${src.label}/${f.rel}: dilewati (${e.code === "EBUSY" ? "file sedang dipakai/terkunci" : e.code || e.message})`);
+          }
+        }
+        item.fileCount++;
+        item.size += f.size;
+        done++;
+        doneBytes += f.size;
+      }
+      for (const d of src.emptyDirs) await fs.promises.mkdir(path.join(target, ...d.split("/")), { recursive: true });
+      if (opt.mirrorDelete) {
+        const keep = new Set(src.files.map((f) => (process.platform === "win32" ? f.rel.toLowerCase() : f.rel)));
+        for (const rel of await walkDest(target)) {
+          const key = process.platform === "win32" ? rel.toLowerCase() : rel;
+          if (keep.has(key) || excluded(rel, false)) continue;
+          try {
+            await fs.promises.unlink(path.join(target, ...rel.split("/")));
+            item.deleted++;
+          } catch {}
+        }
+      }
+      item.ok = true;
+    } catch (e) {
+      item.error = ctx.signal.aborted ? "Dibatalkan" : e.message;
+    }
+    item.durationMs = Date.now() - t0;
+    items.push(item);
+  }
+  return items;
+}
+
+async function runFilesJob(job, cfg, ctx) {
+  const warnings = [];
+  let warnCount = 0;
+  const warn = (w) => {
+    warnCount++;
+    if (warnings.length < MAX_WARNINGS) warnings.push(w);
+  };
+  const scanned = await scanAll(job, ctx, warn);
+  if (!scanned.list.some((s) => !s.error)) throw new Error(scanned.list[0].error);
+  const items = (job.mode === "mirror" ? await runMirror(job, cfg, ctx, scanned, warn) : await runZip(job, cfg, ctx, scanned, warn));
+  if (job.mode !== "mirror") {
+    // sumber yang tidak bisa diakses tetap dilaporkan
+    for (const s of scanned.list.filter((x) => x.error)) items.push({ name: s.label, path: s.source, ok: false, error: s.error, size: 0 });
+  }
+  return { items, warnings, warnCount, sourceFiles: scanned.files, sourceBytes: scanned.bytes };
+}
+
+module.exports = { runFilesJob, sourceLabels };

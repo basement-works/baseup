@@ -22,6 +22,8 @@ const P = {
   state: path.join(DATA_DIR, 'state.json'),
   status: path.join(DATA_DIR, 'status.json'),
   history: path.join(DATA_DIR, 'history.jsonl'),
+  events: path.join(DATA_DIR, 'events.jsonl'),
+  health: path.join(DATA_DIR, 'health.json'),
   key: path.join(DATA_DIR, 'secret.key'),
   lock: path.join(DATA_DIR, 'engine.lock'),
   queue: path.join(DATA_DIR, 'queue'),
@@ -104,7 +106,8 @@ function decrypt(value) {
 // ---------- Config ----------
 const DEFAULT_SETTINGS = {
   defaultDestination: path.join(os.homedir(), 'Documents', 'BaseUp Backups'),
-  notify: 'failure', // all | failure | none
+  notify: 'all', // all | failure | none
+  healthIntervalMin: 10, // pemeriksaan koneksi & folder berkala (0 = mati)
   closeToTray: true,
   startWithWindows: true,
   catchUpMissed: true,
@@ -131,16 +134,16 @@ function saveConfig(cfg) {
   writeJson(P.config, cfg);
 }
 
-// ---------- History ----------
-function appendHistory(entry) {
+// ---------- File JSONL (history & events) ----------
+function appendJsonl(file, entry) {
   ensureDirs();
-  fs.appendFileSync(P.history, JSON.stringify(entry) + '\n');
+  fs.appendFileSync(file, JSON.stringify(entry) + '\n');
 }
 
-function readHistory(limit = 1000) {
+function readJsonl(file, limit) {
   let text = '';
   try {
-    text = fs.readFileSync(P.history, 'utf8');
+    text = fs.readFileSync(file, 'utf8');
   } catch {
     return [];
   }
@@ -152,16 +155,32 @@ function readHistory(limit = 1000) {
   return out; // terbaru lebih dulu
 }
 
-// Rapikan history agar tidak membesar tanpa batas.
-function trimHistory(max = 5000) {
+// Rapikan file agar tidak membesar tanpa batas.
+function trimJsonl(file, max) {
   try {
-    const lines = fs.readFileSync(P.history, 'utf8').split('\n').filter(Boolean);
-    if (lines.length > max * 1.2) fs.writeFileSync(P.history, lines.slice(-max).join('\n') + '\n');
+    const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+    if (lines.length > max * 1.2) fs.writeFileSync(file, lines.slice(-max).join('\n') + '\n');
   } catch {}
 }
 
+const appendHistory = (entry) => appendJsonl(P.history, entry);
+const readHistory = (limit = 1000) => readJsonl(P.history, limit);
+const trimHistory = (max = 5000) => trimJsonl(P.history, max);
 function clearHistory() {
   try { fs.writeFileSync(P.history, ''); } catch {}
+}
+
+// Event = bahan notifikasi (backup berhasil/gagal, koneksi error/pulih).
+// level: success | error | warning | info
+function appendEvent(ev) {
+  const entry = { id: uid('ev_'), at: new Date().toISOString(), ...ev };
+  appendJsonl(P.events, entry);
+  trimJsonl(P.events, 1000);
+  return entry;
+}
+const readEvents = (limit = 100) => readJsonl(P.events, limit);
+function clearEvents() {
+  try { fs.writeFileSync(P.events, ''); } catch {}
 }
 
 // ---------- Log ----------
@@ -183,4 +202,5 @@ module.exports = {
   DATA_DIR, P, ensureDirs, readJson, writeJson, mtime,
   encrypt, decrypt, loadConfig, saveConfig, defaultConfig, DEFAULT_SETTINGS,
   appendHistory, readHistory, trimHistory, clearHistory, log, uid,
+  appendEvent, readEvents, clearEvents,
 };

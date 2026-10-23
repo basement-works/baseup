@@ -1,31 +1,35 @@
 <!doctype html>
 <html lang="id">
-<head>
-  <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
-  <title>BaseUp</title>
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <div class="titlebar"></div>
-  <div class="app">
-    <aside class="sidebar">
-      <div class="brand">
-        <img src="../../assets/icon.png" alt="" />
-        <div><b>BaseUp</b><small>Backup database otomatis</small></div>
-      </div>
-      <nav class="nav" id="nav"></nav>
-      <div class="spacer"></div>
-      <div class="engine-card" id="engine-card" title="Status scheduler backup"></div>
-    </aside>
-    <main class="main">
-      <header class="page-head" id="page-head"></header>
-      <section class="content" id="content"></section>
-    </main>
-  </div>
-  <div id="modal-root"></div>
-  <div class="toasts" id="toasts"></div>
-  <script src="../core/schedule.js"></script>
-  <script src="app.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'"
+    />
+    <title>BaseUp</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand drag">
+          <img src="../../assets/logo.svg" alt="" />
+          <div class="bn"><b>BaseUp</b><span>by basement.</span></div>
+        </div>
+        <nav class="nav" id="nav"></nav>
+        <div class="side-foot" id="side-foot"></div>
+      </aside>
+      <main class="main">
+        <header class="topbar drag" id="topbar"></header>
+        <section class="content" id="content"></section>
+      </main>
+    </div>
+    <div id="modal-root"></div>
+    <div id="pop-root"></div>
+    <div class="toasts" id="toasts"></div>
+    <script src="../core/schedule.js"></script>
+    <script src="lib.js"></script>
+    <script src="forms.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>

@@ -1,33 +1,36 @@
-'use strict';
-const path = require('path');
-const fs = require('fs');
-const { app } = require('electron');
+"use strict";
+// BaseUp by basement — proses utama Electron.
+const path = require("path");
+const fs = require("fs");
+const { app } = require("electron");
 
 // ---------- Mode headless (service) ----------
-if (process.argv.includes('--agent')) {
+if (process.argv.includes("--agent")) {
   app.disableHardwareAcceleration();
-  app.on('window-all-closed', (e) => e.preventDefault());
-  require('./agent').runAgent();
+  app.on("window-all-closed", (e) => e.preventDefault());
+  require("./agent").runAgent();
   return;
 }
 
-const { BrowserWindow, Tray, Menu, ipcMain, dialog, shell, Notification, nativeImage, nativeTheme } = require('electron');
-const store = require('./core/store');
-const { BackupEngine, drivers } = require('./core/engine');
-const { findTool } = require('./core/tools');
-const service = require('./service');
+const { BrowserWindow, Tray, Menu, ipcMain, dialog, shell, Notification, nativeImage, nativeTheme } = require("electron");
+const store = require("./core/store");
+const { BackupEngine, drivers } = require("./core/engine");
+const { findTool } = require("./core/tools");
+const { scan } = require("./core/fswalk");
+const { friendlyError, withTimeout } = require("./core/util");
+const service = require("./service");
 
-const ASSETS = path.join(__dirname, '..', 'assets');
-const startHidden = process.argv.includes('--hidden');
+const ASSETS = path.join(__dirname, "..", "assets");
+const startHidden = process.argv.includes("--hidden");
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
   return;
 }
 
-app.setAppUserModelId('com.baseup.app');
+app.setAppUserModelId("com.basement.baseup");
 // Locale Indonesia: input jam/tanggal tampil dalam format 24 jam.
-app.commandLine.appendSwitch('lang', 'id');
+app.commandLine.appendSwitch("lang", "id");
 
 let win = null;
 let tray = null;
@@ -36,47 +39,47 @@ let quitting = false;
 let trayHintShown = false;
 
 // ---------- Window ----------
-function themeColors() {
-  const dark = nativeTheme.shouldUseDarkColors;
-  return dark ? { color: '#0f1115', symbolColor: '#e6e8ee' } : { color: '#f6f7fb', symbolColor: '#1f2433' };
-}
+const TITLEBAR = { light: { color: "#fafafa", symbolColor: "#171717" }, dark: { color: "#0a0a0a", symbolColor: "#ededed" } };
+let uiDark = nativeTheme.shouldUseDarkColors;
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1240,
-    height: 800,
-    minWidth: 980,
-    minHeight: 640,
+    width: 1200,
+    height: 780,
+    minWidth: 940,
+    minHeight: 600,
     show: false,
-    title: 'BaseUp',
-    icon: path.join(ASSETS, 'icon.png'),
-    backgroundColor: themeColors().color,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { ...themeColors(), height: 44 },
+    title: "BaseUp",
+    icon: path.join(ASSETS, "icon.png"),
+    backgroundColor: TITLEBAR[uiDark ? "dark" : "light"].color,
+    titleBarStyle: "hidden",
+    titleBarOverlay: { ...TITLEBAR[uiDark ? "dark" : "light"], height: 40 },
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      spellcheck: false,
     },
   });
   win.setMenu(null);
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.once('ready-to-show', () => { if (!startHidden) win.show(); });
-  win.on('close', (e) => {
+  win.loadFile(path.join(__dirname, "renderer", "index.html"));
+  win.once("ready-to-show", () => {
+    if (!startHidden) win.show();
+  });
+  win.on("close", (e) => {
     const cfg = store.loadConfig();
     if (!quitting && cfg.settings.closeToTray) {
       e.preventDefault();
       win.hide();
       if (!trayHintShown) {
         trayHintShown = true;
-        notify('BaseUp tetap berjalan', 'Backup terjadwal tetap berjalan di latar belakang. Buka lagi lewat ikon di system tray.');
+        notify("BaseUp tetap berjalan", "Backup terjadwal tetap berjalan di latar belakang. Buka lagi lewat ikon di system tray.");
       }
     }
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
-    return { action: 'deny' };
+    return { action: "deny" };
   });
 }
 
@@ -87,18 +90,15 @@ function showWindow() {
   win.focus();
 }
 
-nativeTheme.on('updated', () => {
-  if (win && !win.isDestroyed()) {
-    try { win.setTitleBarOverlay(themeColors()); } catch {}
-  }
-});
+function send(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
 
 // ---------- Tray ----------
 function createTray() {
-  const img = nativeImage.createFromPath(path.join(ASSETS, 'tray.png'));
-  tray = new Tray(img);
-  tray.setToolTip('BaseUp - Backup Database Otomatis');
-  tray.on('click', showWindow);
+  tray = new Tray(nativeImage.createFromPath(path.join(ASSETS, "tray.png")));
+  tray.setToolTip("BaseUp — backup otomatis by basement.");
+  tray.on("click", showWindow);
   updateTrayMenu();
 }
 
@@ -108,94 +108,101 @@ function updateTrayMenu() {
   const status = store.readJson(store.P.status, {});
   const running = Object.keys(status.running || {}).length;
   const lock = store.readJson(store.P.lock, null);
-  const ownerLabel = lock && lock.mode === 'agent' ? 'Dijalankan oleh Service Windows' : engine && engine.isOwner() ? 'Dijalankan oleh aplikasi ini' : 'Scheduler tidak aktif';
-  const jobItems = cfg.jobs.slice(0, 15).map((j) => ({ label: j.name, click: () => engine.requestRun(j.id) }));
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Buka BaseUp', click: showWindow },
-    { type: 'separator' },
-    { label: running ? `${running} backup sedang berjalan` : 'Tidak ada backup berjalan', enabled: false },
-    { label: ownerLabel, enabled: false },
-    { type: 'separator' },
-    { label: 'Backup sekarang', submenu: jobItems.length ? jobItems : [{ label: 'Belum ada jadwal', enabled: false }] },
-    { label: 'Buka folder backup', click: () => shell.openPath(ensureDir(cfg.settings.defaultDestination)) },
-    { type: 'separator' },
-    { label: 'Keluar dari BaseUp', click: quitApp },
-  ]));
+  const ownerLabel = lock && lock.mode === "agent" ? "Dijalankan oleh Service Windows" : engine && engine.isOwner() ? "Scheduler aktif di aplikasi ini" : "Scheduler tidak aktif";
+  const jobItems = cfg.jobs.slice(0, 20).map((j) => ({ label: `${j.kind === "files" ? "Folder" : "Database"} · ${j.name}`, click: () => engine.requestRun(j.id) }));
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Buka BaseUp", click: showWindow },
+      { type: "separator" },
+      { label: running ? `${running} backup sedang berjalan` : "Tidak ada backup berjalan", enabled: false },
+      { label: ownerLabel, enabled: false },
+      { type: "separator" },
+      { label: "Backup sekarang", submenu: jobItems.length ? jobItems : [{ label: "Belum ada jadwal", enabled: false }] },
+      { label: "Buka folder backup", click: () => shell.openPath(ensureDir(cfg.settings.defaultDestination)) },
+      { type: "separator" },
+      { label: "Keluar dari BaseUp", click: quitApp },
+    ]),
+  );
 }
 
 function ensureDir(d) {
-  try { fs.mkdirSync(d, { recursive: true }); } catch {}
+  try {
+    fs.mkdirSync(d, { recursive: true });
+  } catch {}
   return d;
 }
 
 // ---------- Notifikasi ----------
-function notify(title, body) {
+function notify(title, body, onClick) {
   if (!Notification.isSupported()) return;
-  new Notification({ title, body, icon: path.join(ASSETS, 'icon.png') }).show();
+  const n = new Notification({ title, body, icon: path.join(ASSETS, "icon.png"), silent: false });
+  n.on("click", () => {
+    showWindow();
+    if (onClick) onClick();
+  });
+  n.show();
 }
 
-let lastHistoryId = null;
-function watchHistory() {
-  const latest = store.readHistory(1)[0];
-  lastHistoryId = latest ? latest.id : null;
+// Pantau events.jsonl (ditulis engine — di aplikasi ini maupun di service)
+// lalu tampilkan notifikasi Windows sesuai pengaturan.
+function watchEvents() {
+  let lastId = (store.readEvents(1)[0] || {}).id || null;
+  let lastHistMtime = store.mtime(store.P.history);
   setInterval(() => {
-    const items = store.readHistory(20);
-    if (!items.length || items[0].id === lastHistoryId) return;
-    const fresh = [];
-    for (const it of items) { if (it.id === lastHistoryId) break; fresh.push(it); }
-    lastHistoryId = items[0].id;
-    const mode = store.loadConfig().settings.notify;
-    for (const e of fresh.reverse()) {
-      const ok = e.status === 'success';
-      if (mode === 'none' || (mode === 'failure' && ok)) continue;
-      const files = (e.files || []).length;
-      if (ok) notify(`Backup berhasil: ${e.jobName}`, `${files} database tersimpan (${fmtBytes(e.totalBytes)}).`);
-      else if (e.status === 'partial') notify(`Backup sebagian gagal: ${e.jobName}`, `${e.files.filter((f) => !f.ok).length} dari ${files} database gagal.`);
-      else if (e.status === 'cancelled') notify(`Backup dibatalkan: ${e.jobName}`, 'Proses dihentikan.');
-      else notify(`Backup gagal: ${e.jobName}`, e.error || 'Lihat riwayat untuk detail.');
+    const items = store.readEvents(30);
+    if (items.length && items[0].id !== lastId) {
+      const fresh = [];
+      for (const it of items) {
+        if (it.id === lastId) break;
+        fresh.push(it);
+      }
+      lastId = items[0].id;
+      const mode = store.loadConfig().settings.notify;
+      for (const ev of fresh.reverse()) {
+        const important = ev.level === "error" || ev.level === "warning";
+        if (mode === "none" || (mode === "failure" && !important)) continue;
+        notify(ev.title, ev.body || "", () => send("open-event", ev));
+      }
+      send("events-updated");
     }
-    if (win && !win.isDestroyed()) win.webContents.send('history-updated');
-  }, 2500);
+    const hm = store.mtime(store.P.history);
+    if (hm !== lastHistMtime) {
+      lastHistMtime = hm;
+      send("history-updated");
+    }
+  }, 2000);
   setInterval(updateTrayMenu, 5000);
-}
-
-function fmtBytes(n) {
-  if (!n) return '0 B';
-  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
-  return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`;
 }
 
 // ---------- Auto start ----------
 function applyLoginItem(enabled) {
-  if (process.platform !== 'win32' && process.platform !== 'darwin') return;
-  const args = app.isPackaged ? ['--hidden'] : [app.getAppPath(), '--hidden'];
+  if (process.platform !== "win32" && process.platform !== "darwin") return;
+  const args = app.isPackaged ? ["--hidden"] : [app.getAppPath(), "--hidden"];
   app.setLoginItemSettings({ openAtLogin: !!enabled, path: process.execPath, args });
 }
 
 // ---------- IPC ----------
 function publicConfig(cfg) {
-  return {
-    ...cfg,
-    connections: cfg.connections.map((c) => ({ ...c, password: '', hasPassword: !!c.password })),
-  };
+  return { ...cfg, connections: cfg.connections.map((c) => ({ ...c, password: "", hasPassword: !!c.password })) };
 }
 
 function connFromPayload(payload) {
   const cfg = store.loadConfig();
   const existing = payload.id ? cfg.connections.find((c) => c.id === payload.id) : null;
   let password = payload.password;
-  if ((password === undefined || password === '') && existing && !payload.clearPassword) password = store.decrypt(existing.password);
-  return { ...(existing || {}), ...payload, password: password || '' };
+  if ((password === undefined || password === "") && existing && !payload.clearPassword) password = store.decrypt(existing.password);
+  return { ...(existing || {}), ...payload, password: password || "" };
 }
+
+const DEFAULT_PORT = { mysql: 3306, postgres: 5432 };
 
 const handlers = {
   snapshot() {
-    const cfg = store.loadConfig();
     return {
-      config: publicConfig(cfg),
+      config: publicConfig(store.loadConfig()),
       state: store.readJson(store.P.state, {}),
       status: store.readJson(store.P.status, {}),
+      health: store.readJson(store.P.health, { items: {} }),
       lock: store.readJson(store.P.lock, null),
       isOwner: engine.isOwner(),
       dataDir: store.DATA_DIR,
@@ -210,64 +217,89 @@ const handlers = {
     store.clearHistory();
     return true;
   },
+  events({ limit = 50 } = {}) {
+    return store.readEvents(limit);
+  },
+  clearEvents() {
+    store.clearEvents();
+    return true;
+  },
+  checkHealth() {
+    engine.requestHealth();
+    return true;
+  },
 
   saveConnection(payload) {
     const cfg = store.loadConfig();
     const idx = cfg.connections.findIndex((c) => c.id === payload.id);
     const prev = idx >= 0 ? cfg.connections[idx] : null;
-    const conn = {
-      id: prev ? prev.id : store.uid('con_'),
-      name: String(payload.name || '').trim() || `${payload.host}:${payload.port}`,
-      type: payload.type === 'postgres' ? 'postgres' : 'mysql',
-      host: String(payload.host || '127.0.0.1').trim(),
-      port: Number(payload.port) || (payload.type === 'postgres' ? 5432 : 3306),
-      user: String(payload.user || '').trim(),
-      password: payload.password ? store.encrypt(payload.password) : payload.clearPassword ? '' : prev ? prev.password : '',
-      ssl: !!payload.ssl,
-      createdAt: prev ? prev.createdAt : new Date().toISOString(),
-    };
+    const type = ["postgres", "sqlite"].includes(payload.type) ? payload.type : "mysql";
+    const conn = { id: prev ? prev.id : store.uid("con_"), type, createdAt: prev ? prev.createdAt : new Date().toISOString() };
+    if (type === "sqlite") {
+      conn.path = String(payload.path || "").trim();
+      conn.name = String(payload.name || "").trim() || path.basename(conn.path) || "SQLite";
+    } else {
+      Object.assign(conn, {
+        host: String(payload.host || "127.0.0.1").trim(),
+        port: Number(payload.port) || DEFAULT_PORT[type],
+        user: String(payload.user || "").trim(),
+        password: payload.password ? store.encrypt(payload.password) : payload.clearPassword ? "" : prev ? prev.password || "" : "",
+        ssl: !!payload.ssl,
+      });
+      conn.name = String(payload.name || "").trim() || `${conn.host}:${conn.port}`;
+    }
     if (idx >= 0) cfg.connections[idx] = conn;
     else cfg.connections.push(conn);
     store.saveConfig(cfg);
-    return { ...conn, password: '', hasPassword: !!conn.password };
+    return { ...conn, password: "", hasPassword: !!conn.password };
   },
   deleteConnection(id) {
     const cfg = store.loadConfig();
     const used = cfg.jobs.filter((j) => j.connectionId === id);
-    if (used.length) throw new Error(`Koneksi masih dipakai oleh: ${used.map((j) => j.name).join(', ')}`);
+    if (used.length) throw new Error(`Koneksi masih dipakai oleh: ${used.map((j) => j.name).join(", ")}`);
     cfg.connections = cfg.connections.filter((c) => c.id !== id);
     store.saveConfig(cfg);
     return true;
   },
   async testConnection(payload) {
     const c = connFromPayload(payload);
-    const d = drivers[c.type];
     const t = Date.now();
-    const r = await d.testConnection(c);
-    return { ...r, ms: Date.now() - t };
+    try {
+      const r = await withTimeout(drivers[c.type].testConnection(c), 20000, "Server tidak merespons (20 dtk)");
+      return { ...r, ms: Date.now() - t };
+    } catch (e) {
+      throw new Error(friendlyError(e, c));
+    }
   },
   async listDatabases(payload) {
     const c = connFromPayload(payload);
-    return drivers[c.type].listDatabases(c, { includeSystem: !!payload.includeSystem });
+    try {
+      return await drivers[c.type].listDatabases(c, { includeSystem: !!payload.includeSystem });
+    } catch (e) {
+      throw new Error(friendlyError(e, c));
+    }
   },
 
   saveJob(job) {
     const cfg = store.loadConfig();
     const idx = cfg.jobs.findIndex((j) => j.id === job.id);
     const prev = idx >= 0 ? cfg.jobs[idx] : null;
-    const clean = {
-      id: prev ? prev.id : store.uid('job_'),
-      name: String(job.name || 'Backup').trim(),
+    const common = {
+      id: prev ? prev.id : store.uid("job_"),
+      kind: job.kind === "files" ? "files" : "database",
+      name: String(job.name || "Backup").trim(),
       enabled: job.enabled !== false,
-      connectionId: job.connectionId,
-      databases: job.databases,
       schedule: job.schedule,
-      destination: job.destination,
-      options: job.options,
+      destination: String(job.destination || "").trim(),
+      options: job.options || {},
       retention: job.retention,
       createdAt: prev ? prev.createdAt : new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
+    const clean =
+      common.kind === "files"
+        ? { ...common, sources: (job.sources || []).map((s) => String(s).trim()).filter(Boolean), excludes: job.excludes || [], mode: job.mode === "mirror" ? "mirror" : "zip" }
+        : { ...common, connectionId: job.connectionId, databases: job.databases };
     if (idx >= 0) cfg.jobs[idx] = clean;
     else cfg.jobs.push(clean);
     store.saveConfig(cfg);
@@ -284,31 +316,59 @@ const handlers = {
   setJobEnabled({ id, enabled }) {
     const cfg = store.loadConfig();
     const j = cfg.jobs.find((x) => x.id === id);
-    if (j) { j.enabled = !!enabled; j.updatedAt = new Date().toISOString(); }
+    if (j) {
+      j.enabled = !!enabled;
+      j.updatedAt = new Date().toISOString();
+    }
     store.saveConfig(cfg);
     return true;
   },
-  runJob(id) { engine.requestRun(id); return true; },
-  cancelJob(id) { engine.requestCancel(id); return true; },
+  runJob(id) {
+    engine.requestRun(id);
+    return true;
+  },
+  cancelJob(id) {
+    engine.requestCancel(id);
+    return true;
+  },
+  // Estimasi isi folder sumber (jumlah file & ukuran) untuk wizard.
+  async scanFolder({ path: p, excludes }) {
+    const r = await withTimeout(scan(p, excludes, { limit: 300000 }), 60000, "Folder terlalu besar untuk dihitung cepat");
+    return { files: r.files.length, bytes: r.totalBytes, truncated: r.truncated, warnings: r.warnings.length };
+  },
 
   saveSettings(partial) {
     const cfg = store.loadConfig();
     cfg.settings = { ...cfg.settings, ...partial };
     store.saveConfig(cfg);
-    if ('startWithWindows' in partial) applyLoginItem(partial.startWithWindows);
-    if ('theme' in partial) nativeTheme.themeSource = partial.theme;
+    if ("startWithWindows" in partial) applyLoginItem(partial.startWithWindows);
+    if ("theme" in partial) nativeTheme.themeSource = partial.theme;
     return cfg.settings;
+  },
+  setTitleBar({ dark }) {
+    uiDark = !!dark;
+    if (win && !win.isDestroyed()) {
+      try {
+        win.setTitleBarOverlay(TITLEBAR[uiDark ? "dark" : "light"]);
+        win.setBackgroundColor(TITLEBAR[uiDark ? "dark" : "light"].color);
+      } catch {}
+    }
+    return true;
   },
   detectTools() {
     const s = store.loadConfig().settings;
-    return { mysqldump: findTool('mysqldump', s.mysqldumpPath), pg_dump: findTool('pg_dump', s.pgDumpPath) };
+    return { mysqldump: findTool("mysqldump", s.mysqldumpPath), pg_dump: findTool("pg_dump", s.pgDumpPath) };
   },
   async pickFolder(defaultPath) {
-    const r = await dialog.showOpenDialog(win, { title: 'Pilih folder penyimpanan backup', defaultPath: defaultPath || undefined, properties: ['openDirectory', 'createDirectory'] });
+    const r = await dialog.showOpenDialog(win, { title: "Pilih folder", defaultPath: defaultPath || undefined, properties: ["openDirectory", "createDirectory"] });
     return r.canceled ? null : r.filePaths[0];
   },
-  async pickFile({ title, defaultPath } = {}) {
-    const r = await dialog.showOpenDialog(win, { title, defaultPath: defaultPath || undefined, properties: ['openFile'], filters: [{ name: 'Program', extensions: ['exe', '*'] }] });
+  async pickFolders(defaultPath) {
+    const r = await dialog.showOpenDialog(win, { title: "Pilih folder yang akan dibackup", defaultPath: defaultPath || undefined, properties: ["openDirectory", "multiSelections"] });
+    return r.canceled ? [] : r.filePaths;
+  },
+  async pickFile({ title, defaultPath, filters } = {}) {
+    const r = await dialog.showOpenDialog(win, { title, defaultPath: defaultPath || undefined, properties: ["openFile"], filters: filters || [{ name: "Semua file", extensions: ["*"] }] });
     return r.canceled ? null : r.filePaths[0];
   },
   openPath(p) {
@@ -320,29 +380,26 @@ const handlers = {
     else shell.openPath(path.dirname(p));
     return true;
   },
-  fileExists(p) { return fs.existsSync(p); },
 
-  serviceStatus() { return service.status(); },
+  serviceStatus() {
+    return service.status();
+  },
   async installService() {
     const r = await service.install(app);
-    if (r.ok) {
-      const cfg = store.loadConfig();
-      cfg.settings.serviceInstalled = true;
-      store.saveConfig(cfg);
-    }
+    if (r.ok) handlers.saveSettings({ serviceInstalled: true });
     return r;
   },
   async uninstallService() {
     const r = await service.uninstall();
-    if (r.ok) {
-      const cfg = store.loadConfig();
-      cfg.settings.serviceInstalled = false;
-      store.saveConfig(cfg);
-    }
+    if (r.ok) handlers.saveSettings({ serviceInstalled: false });
     return r;
   },
-  restartService() { return service.restart(); },
-  quit() { quitApp(); },
+  restartService() {
+    return service.restart();
+  },
+  quit() {
+    quitApp();
+  },
 };
 
 for (const [name, fn] of Object.entries(handlers)) {
@@ -362,9 +419,13 @@ async function quitApp() {
   app.quit();
 }
 
-app.on('second-instance', showWindow);
-app.on('window-all-closed', (e) => { if (!quitting) e.preventDefault?.(); });
-app.on('before-quit', () => { quitting = true; });
+app.on("second-instance", showWindow);
+app.on("window-all-closed", (e) => {
+  if (!quitting) e.preventDefault?.();
+});
+app.on("before-quit", () => {
+  quitting = true;
+});
 
 app.whenReady().then(() => {
   store.ensureDirs();
@@ -373,14 +434,15 @@ app.whenReady().then(() => {
     store.saveConfig(cfg);
     applyLoginItem(cfg.settings.startWithWindows);
   }
-  nativeTheme.themeSource = cfg.settings.theme || 'system';
-  engine = new BackupEngine({ mode: 'desktop' });
+  nativeTheme.themeSource = cfg.settings.theme || "system";
+  uiDark = nativeTheme.shouldUseDarkColors;
+  engine = new BackupEngine({ mode: "desktop" });
   engine.start();
   createTray();
   createWindow();
-  watchHistory();
+  watchEvents();
 });
 
-app.on('will-quit', () => {
+app.on("will-quit", () => {
   if (engine) engine.release();
 });
