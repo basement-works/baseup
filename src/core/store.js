@@ -1,0 +1,186 @@
+'use strict';
+// Penyimpanan berbasis file di folder data bersama. Folder ini dipakai bersama oleh
+// aplikasi desktop (UI) dan agent/service latar belakang, sehingga keduanya selalu
+// melihat konfigurasi yang sama.
+
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+
+function resolveDataDir() {
+  if (process.env.BASEUP_DATA_DIR) return process.env.BASEUP_DATA_DIR;
+  if (process.platform === 'win32') {
+    return path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'BaseUp');
+  }
+  return path.join(os.homedir(), '.baseup');
+}
+
+const DATA_DIR = resolveDataDir();
+const P = {
+  config: path.join(DATA_DIR, 'config.json'),
+  state: path.join(DATA_DIR, 'state.json'),
+  status: path.join(DATA_DIR, 'status.json'),
+  history: path.join(DATA_DIR, 'history.jsonl'),
+  key: path.join(DATA_DIR, 'secret.key'),
+  lock: path.join(DATA_DIR, 'engine.lock'),
+  queue: path.join(DATA_DIR, 'queue'),
+  logs: path.join(DATA_DIR, 'logs'),
+};
+
+function ensureDirs() {
+  for (const d of [DATA_DIR, P.queue, P.logs]) fs.mkdirSync(d, { recursive: true });
+}
+
+function readJson(file, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+// Tulis atomik (tmp lalu rename) agar proses lain tidak membaca file setengah jadi.
+function writeJson(file, data) {
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+  for (let i = 0; i < 5; i++) {
+    try {
+      fs.renameSync(tmp, file);
+      return;
+    } catch (e) {
+      if (i === 4) {
+        try { fs.unlinkSync(tmp); } catch {}
+        throw e;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
+
+function mtime(file) {
+  try {
+    return fs.statSync(file).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
+// ---------- Enkripsi password ----------
+let cachedKey = null;
+function getKey() {
+  if (cachedKey) return cachedKey;
+  ensureDirs();
+  try {
+    cachedKey = Buffer.from(fs.readFileSync(P.key, 'utf8').trim(), 'hex');
+    if (cachedKey.length === 32) return cachedKey;
+  } catch {}
+  cachedKey = crypto.randomBytes(32);
+  fs.writeFileSync(P.key, cachedKey.toString('hex'));
+  return cachedKey;
+}
+
+function encrypt(text) {
+  if (!text) return '';
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', getKey(), iv);
+  const enc = Buffer.concat([c.update(String(text), 'utf8'), c.final()]);
+  return `enc:${Buffer.concat([iv, c.getAuthTag(), enc]).toString('base64')}`;
+}
+
+function decrypt(value) {
+  if (!value) return '';
+  if (!String(value).startsWith('enc:')) return value;
+  try {
+    const raw = Buffer.from(value.slice(4), 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', getKey(), raw.subarray(0, 12));
+    d.setAuthTag(raw.subarray(12, 28));
+    return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8');
+  } catch {
+    return '';
+  }
+}
+
+// ---------- Config ----------
+const DEFAULT_SETTINGS = {
+  defaultDestination: path.join(os.homedir(), 'Documents', 'BaseUp Backups'),
+  notify: 'failure', // all | failure | none
+  closeToTray: true,
+  startWithWindows: true,
+  catchUpMissed: true,
+  mysqldumpPath: '',
+  pgDumpPath: '',
+  theme: 'system',
+};
+
+function defaultConfig() {
+  return { version: 1, settings: { ...DEFAULT_SETTINGS }, connections: [], jobs: [] };
+}
+
+function loadConfig() {
+  ensureDirs();
+  const cfg = readJson(P.config, null) || defaultConfig();
+  cfg.settings = { ...DEFAULT_SETTINGS, ...(cfg.settings || {}) };
+  cfg.connections = cfg.connections || [];
+  cfg.jobs = cfg.jobs || [];
+  return cfg;
+}
+
+function saveConfig(cfg) {
+  ensureDirs();
+  writeJson(P.config, cfg);
+}
+
+// ---------- History ----------
+function appendHistory(entry) {
+  ensureDirs();
+  fs.appendFileSync(P.history, JSON.stringify(entry) + '\n');
+}
+
+function readHistory(limit = 1000) {
+  let text = '';
+  try {
+    text = fs.readFileSync(P.history, 'utf8');
+  } catch {
+    return [];
+  }
+  const lines = text.split('\n').filter(Boolean);
+  const out = [];
+  for (let i = lines.length - 1; i >= 0 && out.length < limit; i--) {
+    try { out.push(JSON.parse(lines[i])); } catch {}
+  }
+  return out; // terbaru lebih dulu
+}
+
+// Rapikan history agar tidak membesar tanpa batas.
+function trimHistory(max = 5000) {
+  try {
+    const lines = fs.readFileSync(P.history, 'utf8').split('\n').filter(Boolean);
+    if (lines.length > max * 1.2) fs.writeFileSync(P.history, lines.slice(-max).join('\n') + '\n');
+  } catch {}
+}
+
+function clearHistory() {
+  try { fs.writeFileSync(P.history, ''); } catch {}
+}
+
+// ---------- Log ----------
+function log(...args) {
+  const line = `[${new Date().toISOString()}] ${args.map((a) => (a instanceof Error ? a.stack : typeof a === 'string' ? a : JSON.stringify(a))).join(' ')}`;
+  try {
+    ensureDirs();
+    const file = path.join(P.logs, `engine-${new Date().toISOString().slice(0, 7)}.log`);
+    fs.appendFileSync(file, line + '\n');
+  } catch {}
+  if (process.env.BASEUP_DEBUG) console.log(line);
+}
+
+function uid(prefix = '') {
+  return prefix + crypto.randomBytes(6).toString('hex');
+}
+
+module.exports = {
+  DATA_DIR, P, ensureDirs, readJson, writeJson, mtime,
+  encrypt, decrypt, loadConfig, saveConfig, defaultConfig, DEFAULT_SETTINGS,
+  appendHistory, readHistory, trimHistory, clearHistory, log, uid,
+};
