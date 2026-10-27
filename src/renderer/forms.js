@@ -576,14 +576,10 @@ function openDbWizard(existing, { duplicate = false } = {}) {
           const sqlite = c && c.type === "sqlite";
           const sample = (j.databases.mode === "selected" && j.databases.list[0]) || (s.dbs && s.dbs[0] && s.dbs[0].name) || "nama_db";
           const base = safeName(String(sample).replace(/\.(sqlite3?|db3?|s3db)$/i, ""));
-          const sep = S.snap.platform === "win32" ? "\\" : "/";
           const now = new Date();
-          const ex = [j.destination.replace(/[\\/]+$/, ""), o.subfolderPerDb ? base : "", `${base}_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_02-00-00.sql${o.gzip ? ".gz" : ""}`].filter(Boolean).join(sep);
+          const ex = destJoin(j.targetId, j.destination, o.subfolderPerDb ? base : "", `${base}_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_02-00-00.sql${o.gzip ? ".gz" : ""}`);
           return `
-            <div class="field"><label>Folder tujuan</label>
-              <div class="ig"><input class="input mono" id="wz-dest" data-bind="job.destination" value="${esc(j.destination)}"/><button class="btn" data-act="wz-browse">Pilih folder…</button></div>
-              <div class="hint">Contoh: <span class="mono sel">${esc(ex)}</span></div>
-              <div class="hint">Bisa folder lokal, drive eksternal, folder jaringan (<span class="mono">\\\\NAS\\backup</span>), atau folder Google Drive/OneDrive.</div></div>
+            ${destField(j, { example: ex })}
             <div class="row">
               ${retentionField(j.retention, "backup per database")}
               <div class="field"><label>Format</label>
@@ -604,6 +600,7 @@ function openDbWizard(existing, { duplicate = false } = {}) {
         },
         validate(s) {
           if (!s.job.destination.trim()) return "Tentukan folder tujuan.";
+          if (s.job.targetId && !targetById(s.job.targetId)) return "Lokasi simpan sudah dihapus, pilih lokasi lain.";
           if (s.job.retention.mode !== "none" && !(Number(s.job.retention.value) >= 1)) return "Nilai retensi minimal 1.";
           return null;
         },
@@ -620,7 +617,7 @@ function openDbWizard(existing, { duplicate = false } = {}) {
             ${summaryRow("Koneksi", c ? `${esc(c.name)} <span class="muted">· ${TYPE_LABEL[c.type]}</span>` : "—", 0)}
             ${summaryRow("Database", d.mode === "all" ? `Semua${d.exclude.length ? ` <span class="muted">kecuali ${d.exclude.map(esc).join(", ")}</span>` : ""}` : `<div style="display:flex;flex-wrap:wrap;gap:4px">${d.list.map((n) => `<span class="tag">${esc(n)}</span>`).join("")}</div>`, 0)}
             ${summaryRow("Jadwal", `${esc(Sched.describe(j.schedule))}<div class="muted" style="font-weight:400;font-size:12px">Berikutnya ${next ? `${fmtDayTime(next.toISOString())} (${rel(next.toISOString())})` : "—"}</div>`, 1)}
-            ${summaryRow("Tujuan", `<span class="mono">${esc(j.destination)}</span>`, 2)}
+            ${summaryRow("Tujuan", `${esc(targetName(j.targetId))}<div class="mono muted" style="font-weight:400;font-size:12px">${esc(j.destination)}</div>`, 2)}
             ${summaryRow("Format", `${j.options.gzip ? ".sql.gz" : ".sql"} · ${retText(j.retention, "terakhir")}`, 2)}
           </div>${summaryEnd(s)}`;
         },
@@ -664,13 +661,7 @@ function openDbWizard(existing, { duplicate = false } = {}) {
         render();
       },
       "wz-db-refresh": () => loadDbs(),
-      async "wz-browse"() {
-        const p = await api.pickFolder(st.job.destination);
-        if (p) {
-          st.job.destination = p;
-          render();
-        }
-      },
+      ...destActions(st),
       "wz-gzip"(el) {
         st.job.options.gzip = el.dataset.v === "1";
         render();
@@ -806,19 +797,16 @@ function openFilesWizard(existing, { duplicate = false } = {}) {
           const j = s.job;
           const o = j.options;
           const zip = j.mode !== "mirror";
-          const sep = S.snap.platform === "win32" ? "\\" : "/";
           const now = new Date();
           const label = (j.sources[0] || "folder").split(/[\\/]/).filter(Boolean).pop() || "folder";
-          const ex = zip ? `${j.destination.replace(/[\\/]+$/, "")}${sep}${safeName(j.name || "backup")}_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_02-00-00.zip` : `${j.destination.replace(/[\\/]+$/, "")}${sep}${label}${sep}…`;
+          const ex = zip ? destJoin(j.targetId, j.destination, `${safeName(j.name || "backup")}_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_02-00-00.zip`) : destJoin(j.targetId, j.destination, label, "…");
           return `
             <div class="field"><label>Metode</label>
               <div class="typecards" style="grid-template-columns:1fr 1fr;margin-bottom:0">
                 <button class="typecard ${zip ? "on" : ""}" data-act="fs-mode" data-v="zip">${I("archive", "s")}<div><b>Arsip ZIP bertanggal</b><br/><small>Satu file .zip per backup, bisa disimpan beberapa versi</small></div></button>
                 <button class="typecard ${!zip ? "on" : ""}" data-act="fs-mode" data-v="mirror">${I("mirror", "s")}<div><b>Mirror (sinkron)</b><br/><small>Salinan 1:1 terbaru, hanya file berubah yang disalin, cepat</small></div></button>
               </div></div>
-            <div class="field"><label>Folder tujuan</label>
-              <div class="ig"><input class="input mono" id="wz-dest" data-bind="job.destination" value="${esc(j.destination)}"/><button class="btn" data-act="wz-browse">Pilih folder…</button></div>
-              <div class="hint">Hasil: <span class="mono sel">${esc(ex)}</span></div></div>
+            ${destField(j, { example: ex, mirror: !zip })}
             ${
               zip
                 ? `<div class="row">${retentionField(j.retention, "arsip terakhir")}
@@ -836,6 +824,8 @@ function openFilesWizard(existing, { duplicate = false } = {}) {
         },
         validate(s) {
           if (!s.job.destination.trim()) return "Tentukan folder tujuan.";
+          if (s.job.targetId && !targetById(s.job.targetId)) return "Lokasi simpan sudah dihapus, pilih lokasi lain.";
+          if (s.job.mode === "mirror" && isRemote(s.job.targetId)) return "Mode mirror hanya bisa ke komputer ini atau Network share. Pilih Arsip ZIP untuk SFTP/S3.";
           const dest = s.job.destination.toLowerCase().replace(/[\\/]+$/, "");
           const inside = s.job.sources.find((p) => dest === p.toLowerCase() || dest.startsWith(p.toLowerCase() + "\\") || dest.startsWith(p.toLowerCase() + "/"));
           if (inside) return "Folder tujuan tidak boleh berada di dalam folder sumber.";
@@ -855,7 +845,7 @@ function openFilesWizard(existing, { duplicate = false } = {}) {
             ${summaryRow("Kecualikan", j.excludes.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px">${j.excludes.map((x) => `<span class="tag mono">${esc(x)}</span>`).join("")}</div>` : `<span class="muted">—</span>`, 0)}
             ${summaryRow("Jadwal", `${esc(Sched.describe(j.schedule))}<div class="muted" style="font-weight:400;font-size:12px">Berikutnya ${next ? `${fmtDayTime(next.toISOString())} (${rel(next.toISOString())})` : "—"}</div>`, 1)}
             ${summaryRow("Metode", j.mode === "mirror" ? `Mirror${j.options.mirrorDelete ? " · hapus file yang hilang" : ""}` : `Arsip ZIP · ${retText(j.retention, "terakhir")}`, 2)}
-            ${summaryRow("Tujuan", `<span class="mono">${esc(j.destination)}</span>`, 2)}
+            ${summaryRow("Tujuan", `${esc(targetName(j.targetId))}<div class="mono muted" style="font-weight:400;font-size:12px">${esc(j.destination)}</div>`, 2)}
           </div>${summaryEnd(s)}`;
         },
       },
@@ -904,13 +894,7 @@ function openFilesWizard(existing, { duplicate = false } = {}) {
         st.job.options.compression = el.dataset.v;
         render();
       },
-      async "wz-browse"() {
-        const p = await api.pickFolder(st.job.destination);
-        if (p) {
-          st.job.destination = p;
-          render();
-        }
-      },
+      ...destActions(st),
     },
   });
   m.onBind = (p) => {

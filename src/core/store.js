@@ -126,6 +126,7 @@ function loadConfig() {
   cfg.settings = { ...DEFAULT_SETTINGS, ...(cfg.settings || {}) };
   cfg.connections = cfg.connections || [];
   cfg.jobs = cfg.jobs || [];
+  cfg.targets = cfg.targets || [];
   return cfg;
 }
 

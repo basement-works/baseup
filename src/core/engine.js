@@ -175,6 +175,12 @@ class BackupEngine {
     }
   }
 
+  // Dipanggil setelah service dicopot: abaikan jeda serah-terima dan ambil lock.
+  takeOver() {
+    this.yieldUntil = 0;
+    this.acquireLoop();
+  }
+
   becomeOwner() {
     if (!this.tryAcquire()) return false;
     this.owner = true;
@@ -460,6 +466,7 @@ class BackupEngine {
     store.appendHistory(entry);
     store.trimHistory();
     this.recordEvent(job, entry);
+    this.healthFromRun(job, entry);
 
     const st = this.state[job.id] || (this.state[job.id] = {});
     st.lastRunAt = entry.finishedAt;
@@ -476,6 +483,40 @@ class BackupEngine {
     } catch {}
     this.drain();
     return entry;
+  }
+
+  // Backup yang berhasil membuktikan koneksi & lokasi simpan sehat: perbarui status
+  // kesehatan saat itu juga, agar tanda error di UI langsung hilang.
+  healthFromRun(job, e) {
+    if (e.status !== "success" && e.status !== "partial") return;
+    try {
+      const h = store.readJson(store.P.health, { items: {} });
+      h.items = h.items || {};
+      const now = new Date().toISOString();
+      const keys = [`dest:${job.id}`];
+      if (job.kind === "files") {
+        if (e.status === "success") keys.push(`src:${job.id}`);
+      } else keys.push(`conn:${job.connectionId}`);
+      // lokasi yang sama dipakai jadwal lain -> ikut sehat
+      for (const j of this.cfg.jobs) {
+        if (j.id !== job.id && (j.targetId || null) === (job.targetId || null) && j.destination === job.destination) keys.push(`dest:${j.id}`);
+      }
+      let changed = false;
+      for (const k of keys) {
+        const it = h.items[k];
+        if (it && !it.ok) {
+          h.items[k] = { ...it, ok: true, error: null, checkedAt: now, since: now };
+          store.appendEvent({ level: "success", kind: it.kind, ref: it.ref, title: this.healthTitle(it, true), body: `Terbukti dari backup "${job.name}" yang berhasil.` });
+          changed = true;
+        } else if (it) {
+          h.items[k] = { ...it, checkedAt: now };
+          changed = true;
+        }
+      }
+      if (changed) store.writeJson(store.P.health, h);
+    } catch (err) {
+      store.log("healthFromRun", err);
+    }
   }
 
   recordEvent(job, e) {

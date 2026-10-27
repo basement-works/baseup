@@ -11,6 +11,7 @@ const names = [
   "snapshot", "history", "clearHistory", "events", "clearEvents", "checkHealth",
   "saveConnection", "deleteConnection", "testConnection", "listDatabases",
   "saveJob", "deleteJob", "setJobEnabled", "runJob", "cancelJob", "scanFolder",
+  "saveTarget", "deleteTarget", "testTarget", "browse", "makeFolder", "copyText", "saveTextFile", "clearCaches",
   "saveSettings", "setTitleBar", "detectTools", "pickFolder", "pickFolders", "pickFile", "openPath", "showItem",
   "serviceStatus", "installService", "uninstallService", "restartService", "quit",
 ];

@@ -17,6 +17,19 @@ Aplikasi desktop Windows untuk **backup otomatis database dan folder sistem** da
 - **Pengecualian**: pola seperti `node_modules`, `*.log`, `storage/cache`.
 - **File terkunci**: file yang sedang dipakai program lain dilewati dan dicatat sebagai peringatan, bukan menggagalkan seluruh backup.
 
+**Lokasi simpan** → hasil backup bisa disimpan ke komputer ini maupun ke server/cloud, dengan **penjelajah folder** di dalam aplikasi
+
+| Tipe | Untuk | Yang bisa dijelajahi |
+|---|---|---|
+| Komputer ini | drive lokal, USB, drive jaringan | partisi (dengan sisa ruang) & folder |
+| Network share (SMB) | server Windows / NAS di kantor | partisi server (`C$`, `D$`) & share, dengan username/password server |
+| SFTP / SSH | server Linux, Windows OpenSSH, VPS | folder di server (password atau private key) |
+| S3 / Cloud | AWS S3, Cloudflare R2, MinIO, Wasabi, Backblaze B2, DO Spaces | bucket & folder |
+
+- **Folder baru**: bisa dibuat langsung dari penjelajah folder.
+- **SFTP/S3**: backup ditulis dulu ke staging lokal lalu diunggah. File besar memakai multipart upload, dan retensi juga berjalan di server/cloud.
+- **Mode mirror**: hanya untuk komputer ini dan Network share. SFTP/S3 memakai Arsip ZIP.
+
 **Lainnya**
 - **Jadwal**: sekali, interval (menit/jam/hari), harian (beberapa jam per hari), mingguan, bulanan, plus tanggal mulai berlaku dan pratinjau 5 jadwal berikutnya.
 - **Single & multi database**: satu, beberapa, atau "semua database" (database baru ikut otomatis).
@@ -57,7 +70,9 @@ Scheduler terpisah dari jendela. Atur di **Pengaturan → Layanan latar belakang
 
 Hanya **satu** scheduler aktif pada satu waktu (`engine.lock`), jadi tidak ada backup ganda. Bila service terpasang, aplikasi desktop menyerahkan jadwal ke service dan berfungsi sebagai panel kontrol.
 
-> Akun SYSTEM tidak bisa membaca drive jaringan yang di-*map* (mis. `Z:`). Gunakan path UNC seperti `\\server\folder`.
+> Akun SYSTEM tidak bisa memakai drive jaringan yang di-*map* (mis. `Z:`) atau izin akun Windows Anda. Untuk menyimpan ke server lain, buat **Lokasi simpan → Network share** dengan username & password server. BaseUp akan login ke server sendiri (`net use`) sebelum menulis.
+>
+> Kembali ke mode tray: **Pengaturan → Beralih ke mode tray**. Service dicopot, proses agent dihentikan, dan aplikasi langsung mengambil alih jadwal.
 >
 > Notifikasi Windows tampil selama aplikasi (tray) berjalan. Event dari service tetap tercatat dan muncul saat aplikasi dibuka.
 
@@ -67,7 +82,8 @@ Hanya **satu** scheduler aktif pada satu waktu (`engine.lock`), jadi tidak ada b
 
 | File | Isi |
 |---|---|
-| `config.json` | koneksi (password terenkripsi AES-256-GCM), jadwal, pengaturan |
+| `config.json` | koneksi & lokasi simpan (password/key terenkripsi AES-256-GCM), jadwal, pengaturan |
+| `staging/` | file sementara sebelum diunggah ke SFTP/S3 |
 | `state.json` | waktu backup berikutnya/terakhir |
 | `status.json` | progress backup yang sedang berjalan |
 | `health.json` | hasil pemeriksaan koneksi & folder |
@@ -86,6 +102,8 @@ src/
   core/
     engine.js          scheduler, lock, eksekusi job, health check, event
     runners/database.js  job database   runners/files.js  job folder (ZIP / mirror)
+    runners/deliver.js   mengantar file ke lokasi simpan (langsung / staging + upload)
+    targets/           local.js, smb.js, sftp.js, s3.js (klien S3 SigV4 + multipart)
     drivers/           mysql.js, postgres.js, sqlite.js
     zip.js             penulis ZIP streaming + ZIP64
     fswalk.js          pemindai folder + pola pengecualian

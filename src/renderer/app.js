@@ -177,12 +177,13 @@ const NAV = [
   { sec: "Backup" },
   { id: "db", label: "Database", icon: "db", count: () => cfg().jobs.filter((j) => !isFiles(j)).length },
   { id: "files", label: "Folder & File", icon: "folder", count: () => cfg().jobs.filter(isFiles).length },
-  { sec: "Sumber" },
-  { id: "connections", label: "Koneksi", icon: "server", count: () => cfg().connections.length, alert: () => healthProblems().some((h) => h.kind === "connection") },
+  { sec: "Koneksi" },
+  { id: "connections", label: "Sumber database", icon: "plug", count: () => cfg().connections.length, alert: () => healthProblems().some((h) => h.kind === "connection") },
+  { id: "targets", label: "Lokasi simpan", icon: "hdd", count: () => (cfg().targets || []).length + 1, alert: () => healthProblems().some((h) => h.kind === "destination") },
   { sec: "Aktivitas" },
   { id: "history", label: "Riwayat", icon: "history" },
 ];
-const PAGE_TITLE = { overview: "Ringkasan", db: "Backup Database", files: "Backup Folder & File", connections: "Koneksi", history: "Riwayat", settings: "Pengaturan" };
+const PAGE_TITLE = { overview: "Ringkasan", db: "Backup Database", files: "Backup Folder & File", connections: "Sumber database", targets: "Lokasi simpan", history: "Riwayat", settings: "Pengaturan" };
 
 function navHtml() {
   return NAV.map((n) => {
@@ -223,6 +224,7 @@ const PAGES = {
   db: () => pageJobs("db"),
   files: () => pageJobs("files"),
   connections: pageConnections,
+  targets: pageTargets,
   history: pageHistory,
   settings: pageSettings,
 };
@@ -248,7 +250,9 @@ function go(page) {
   if (page === "settings") loadSettingsExtras();
 }
 
-const head = (title, desc, acts = "") => `<div class="page-h"><div><h1>${title}</h1>${desc ? `<p>${desc}</p>` : ""}</div><div class="acts">${acts}</div></div>`;
+// Header halaman; setiap halaman punya tombol "Muat ulang" untuk sinkronisasi perubahan.
+const head = (title, desc, acts = "") =>
+  `<div class="page-h"><div><h1>${title}</h1>${desc ? `<p>${desc}</p>` : ""}</div><div class="acts"><button class="btn icon ${S.reloading ? "spinning" : ""}" data-act="reload-all" title="Muat ulang data & periksa status (F5)">${I("refresh", "s")}</button>${acts}</div></div>`;
 const emptyState = (icon, t, s, cta = "") => `<div class="empty"><div class="art">${I(icon)}</div><h3>${t}</h3><p>${s}</p>${cta}</div>`;
 
 // ====================================================================
@@ -310,7 +314,7 @@ function pageOverview() {
           ({ j, st, run, pend }) => `
         <div class="li click" data-act="open-job" data-id="${j.id}" data-key="${j.id}">
           <div class="ico-box">${I(isFiles(j) ? "folder" : "db", "s")}</div>
-          <div class="grow"><div class="t trunc">${esc(j.name)}</div><div class="s trunc">${run ? esc(progressText(run)) : esc(Sched.describe(j.schedule))}</div></div>
+          <div class="grow"><div class="t trunc">${esc(j.name)}</div><div class="s trunc">${run ? esc(progressText(run, j)) : esc(Sched.describe(j.schedule))}</div></div>
           <div class="r">${run ? `<span class="badge running">${progressPct(run)}</span>` : pend ? `<span class="badge info">Antre</span>` : `<div class="num">${fmtDayTime(st.nextRunAt)}</div><div class="muted">${rel(st.nextRunAt)}</div>`}</div>
         </div>`,
         )
@@ -375,6 +379,7 @@ function activityCard() {
 // Progress
 // ====================================================================
 function progressFrac(p) {
+  if (p.phase === "upload") return p.uploadTotal ? Math.min(1, (p.uploaded || 0) / p.uploadTotal) : null;
   if (p.kind === "files") {
     if (p.phase === "pack" || p.phase === "copy") return p.totalBytes ? Math.min(1, (p.bytes || 0) / p.totalBytes) : p.total ? (p.done || 0) / p.total : null;
     return null;
@@ -391,7 +396,8 @@ function progressPct(p) {
   const f = progressFrac(p);
   return f == null ? "Berjalan" : `${Math.round(f * 100)}%`;
 }
-function progressText(p) {
+function progressText(p, job) {
+  if (p.phase === "upload") return `Mengunggah ke ${job ? targetName(job.targetId) : "lokasi simpan"}… ${fmtBytes(p.uploaded || 0)} dari ${fmtBytes(p.uploadTotal || 0)}`;
   if (p.kind === "files") {
     if (p.phase === "pack" || p.phase === "copy") return `${fmtNum(p.done || 0)}/${fmtNum(p.total || 0)} file · ${fmtBytes(p.bytes || 0)} dari ${fmtBytes(p.totalBytes || 0)}`;
     return `Memindai folder… ${fmtNum(p.files || 0)} file`;
@@ -403,7 +409,9 @@ function progressRow(job, p) {
   const f = progressFrac(p);
   const elapsed = fmtDur(Date.now() - new Date(p.startedAt).getTime());
   let left;
-  if (p.kind === "files") {
+  if (p.phase === "upload") {
+    left = `Mengunggah ke <b>${esc(targetName(job.targetId))}</b><span class="sep">·</span><span class="mono">${esc(job.destination)}</span>`;
+  } else if (p.kind === "files") {
     left =
       p.phase === "pack" || p.phase === "copy"
         ? `<b class="num">${fmtNum(p.done || 0)}/${fmtNum(p.total || 0)}</b> file<span class="sep">·</span><span class="mono">${esc(p.current || "")}</span>`
@@ -413,7 +421,7 @@ function progressRow(job, p) {
       ? `<b>${esc(p.db)}</b> <span class="muted">(${p.dbIndex}/${p.dbCount})</span>${p.tableCount ? `<span class="sep">·</span>tabel ${p.tableIndex}/${p.tableCount} <span class="mono">${esc(p.table || "")}</span>` : p.table ? `<span class="sep">·</span>${esc(p.table)}` : ""}${p.rows ? `<span class="sep">·</span>${fmtNum(p.rows)} baris` : ""}`
       : "Menyiapkan…";
   }
-  const right = p.kind === "files" && p.totalBytes && p.phase !== "scan" ? `${fmtBytes(p.bytes || 0)} / ${fmtBytes(p.totalBytes)}` : fmtBytes(p.bytes || p.totalBytes || 0);
+  const right = p.phase === "upload" ? `${fmtBytes(p.uploaded || 0)} / ${fmtBytes(p.uploadTotal || 0)}` : p.kind === "files" && p.totalBytes && p.phase !== "scan" ? `${fmtBytes(p.bytes || 0)} / ${fmtBytes(p.totalBytes)}` : fmtBytes(p.bytes || p.totalBytes || 0);
   const pct = f == null ? "" : `<b>${Math.round(f * 100)}%</b><span class="sep">·</span>`;
   return `<div class="prog" data-key="prog-${job.id}" data-act="noop">
     <div class="bar ${f == null ? "ind" : ""}"><i style="width:${f == null ? 30 : Math.max(1, f * 100).toFixed(1)}%"></i></div>
@@ -523,7 +531,7 @@ function jobRow(j) {
     <div class="tr body jobs-grid ${j.enabled ? "" : "off"}" data-act="edit-job" data-id="${j.id}" data-key="${j.id}">
       <div class="name"><span class="dot ${jobStatusDot(j)}"></span>
         <div class="trunc"><div class="t trunc">${esc(j.name)}${issues.length ? ` <span class="warn-ic" title="${esc(issues.map((x) => x.error).join("\n"))}">${I("alert", "xs")}</span>` : ""}</div><div class="s trunc">${jobSub(j)}</div></div></div>
-      ${cell(esc(desc), `<span class="mono">→ ${esc(shortPath(j.destination))}</span>`, "", `${desc}\nTujuan: ${j.destination}`)}
+      ${cell(esc(desc), `→ ${j.targetId ? `${esc(targetName(j.targetId))}<span class="sep">·</span>` : ""}<span class="mono">${esc(shortPath(j.destination))}</span>`, "", `${desc}\nTujuan: ${destLabel(j)}`)}
       ${next}
       ${lastCell}
       <div class="acts">
@@ -696,25 +704,31 @@ function pageSettings() {
   const agentOn = lock && lock.mode === "agent";
   const trayOn = lock && lock.mode === "desktop";
   const tools = S.tools || {};
-  const svcBtns = !svc
-    ? `<span class="muted"><span class="spin" style="width:12px;height:12px;vertical-align:-2px"></span> Memeriksa…</span>`
-    : !svc.supported
-      ? `<span class="muted">Hanya tersedia di Windows</span>`
-      : svc.installed
-        ? `<div class="ig"><button class="btn sm" data-act="svc-restart">${I("refresh", "xs")}Restart</button><button class="btn sm danger" data-act="svc-uninstall">Copot</button></div>`
-        : `<button class="btn sm pri" data-act="svc-install">${I("shield", "xs")}Pasang service</button>`;
+  // Service dianggap terpasang bila task terdeteksi ATAU agent-nya sedang berjalan.
+  const svcInstalled = !!(svc && svc.installed) || !!agentOn;
+  const spin = `<span class="muted"><span class="spin" style="width:12px;height:12px;vertical-align:-2px"></span> Memeriksa…</span>`;
+  const svcBtns =
+    !svc && !agentOn
+      ? spin
+      : svc && !svc.supported
+        ? `<span class="muted">Hanya tersedia di Windows</span>`
+        : svcInstalled
+          ? `<div class="ig"><button class="btn sm" data-act="svc-restart">${I("refresh", "xs")}Restart</button><button class="btn sm danger" data-act="svc-uninstall">Copot service</button></div>`
+          : `<button class="btn sm pri" data-act="svc-install">${I("shield", "xs")}Pasang service</button>`;
+  const trayBtn = svcInstalled ? `<button class="btn sm" data-act="svc-uninstall">${I("layers", "xs")}Beralih ke mode tray</button>` : "";
 
   return (
     head("Pengaturan", "Atur cara BaseUp berjalan, notifikasi, dan tampilan.") +
     `<div class="card set"><div class="card-b">
       <h3>Layanan latar belakang</h3>
-      <p class="d">Scheduler berjalan terpisah dari jendela, jadi menutup jendela tidak menghentikan backup.</p>
+      <p class="d">Scheduler berjalan terpisah dari jendela, jadi menutup jendela tidak menghentikan backup. Hanya satu mode yang aktif pada satu waktu.</p>
       <div class="modes">
         <div class="mode ${trayOn ? "on" : ""}"><div class="h">${I("layers", "s")}Mode tray${trayOn ? `<span class="badge success">Aktif</span>` : ""}</div>
-          <p>Berjalan di system tray dan otomatis aktif saat login Windows. Cocok untuk PC/laptop.</p></div>
-        <div class="mode ${agentOn ? "on" : ""}"><div class="h">${I("shield", "s")}Service Windows${agentOn ? `<span class="badge success">Aktif</span>` : svc && svc.installed ? `<span class="badge warning">Tidak berjalan</span>` : ""}</div>
+          <p>Berjalan di system tray dan otomatis aktif saat login Windows. Cocok untuk PC/laptop.</p>${trayBtn}</div>
+        <div class="mode ${agentOn ? "on" : ""}"><div class="h">${I("shield", "s")}Service Windows${agentOn ? `<span class="badge success">Aktif</span>` : svcInstalled ? `<span class="badge warning">Tidak berjalan</span>` : ""}</div>
           <p>Berjalan sejak komputer menyala, tanpa login, walau aplikasi ditutup. Cocok untuk server.</p>${svcBtns}</div>
       </div>
+      ${agentOn ? `<div class="callout info" style="margin-bottom:12px">${I("info", "s")}<div class="grow">Service berjalan sebagai akun <b>SYSTEM</b>. Untuk menyimpan ke folder di server lain, gunakan <b>Lokasi simpan</b> tipe Network share dengan username & password server.</div></div>` : ""}
       ${opt("startWithWindows", "Jalankan saat Windows login", "BaseUp aktif di system tray setiap kali Anda masuk.", s.startWithWindows)}
       ${opt("closeToTray", "Tombol × menyembunyikan ke tray", "Matikan jika ingin × benar-benar keluar (jadwal berhenti, kecuali service terpasang).", s.closeToTray)}
       ${opt("catchUpMissed", "Jalankan backup yang terlewat", "Jika komputer mati saat jadwal tiba, backup dijalankan begitu BaseUp aktif kembali.", s.catchUpMissed)}
@@ -788,6 +802,29 @@ function toolField(key, name, val, detected) {
 // Aksi global
 // ====================================================================
 const ACTIONS = {
+  // Muat ulang semua data dari disk, segarkan cache drive, dan periksa ulang koneksi/lokasi.
+  async "reload-all"() {
+    if (S.reloading) return;
+    S.reloading = true;
+    render();
+    try {
+      await api.clearCaches().catch(() => {});
+      await api.checkHealth().catch(() => {});
+      await Promise.all([loadHistory(), loadEvents(), refresh()]);
+      if (S.page === "settings") await loadSettingsExtras();
+      // tunggu hasil pemeriksaan kesehatan dari scheduler
+      const before = (S.snap.health || {}).checkedAt;
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        await refresh();
+        if ((S.snap.health || {}).checkedAt !== before) break;
+      }
+      toast("Data & status diperbarui");
+    } finally {
+      S.reloading = false;
+      render();
+    }
+  },
   noop() {},
   nav: (el) => go(el.dataset.id),
   "new-db"() {
@@ -950,9 +987,18 @@ const ACTIONS = {
     loadSettingsExtras();
   },
   async "svc-uninstall"() {
-    if (!(await confirmBox({ title: "Copot Service Windows?", message: "Jadwal kembali dijalankan oleh aplikasi di tray (selama aplikasi berjalan).", okText: "Copot", danger: true }))) return;
+    if (
+      !(await confirmBox({
+        title: "Kembali ke mode tray?",
+        message: "Service Windows dicopot dan proses agent dihentikan. Jadwal langsung diambil alih oleh aplikasi ini di system tray. Windows akan meminta izin Administrator.",
+        okText: "Beralih ke tray",
+      }))
+    )
+      return;
+    toast("Menunggu izin Administrator…", "info");
     const r = await api.uninstallService();
-    toast(r.ok ? "Service dicopot" : r.error, r.ok ? "ok" : "err");
+    toast(r.ok ? "Sekarang berjalan dalam mode tray" : r.error, r.ok ? "ok" : "err");
+    await refresh();
     loadSettingsExtras();
   },
   async "svc-restart"() {
@@ -968,6 +1014,8 @@ const ACTIONS = {
     if (m && m.onClose) m.onClose();
   },
 };
+
+Object.assign(ACTIONS, TARGET_ACTIONS);
 
 // Aksi pada kontrol form: dijalankan saat event "change", bukan "click".
 const CHANGE_FN = {
@@ -1008,11 +1056,7 @@ function modalFor(el) {
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) {
-    if (e.target.matches("[data-overlay]")) {
-      const m = topModal();
-      if (m && m.dismissable !== false) ACTIONS["modal-close"]();
-    }
-    return;
+    return; // klik di luar dialog sengaja tidak menutup dialog
   }
   const act = el.dataset.act;
   if (CHANGE_FN[act] && !modalFor(el)) return; // ditangani event "change"
@@ -1051,9 +1095,11 @@ document.addEventListener("change", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    if (S.pop) return closePop();
-    if (topModal()) ACTIONS["modal-close"]();
+  // Esc hanya menutup menu/popover; dialog ditutup lewat tombol × atau Batal.
+  if (e.key === "Escape" && S.pop) return closePop();
+  if (e.key === "F5") {
+    e.preventDefault();
+    ACTIONS["reload-all"]();
   }
   if (e.key === "Enter" && e.target.dataset.enter) {
     const m = modalFor(e.target);

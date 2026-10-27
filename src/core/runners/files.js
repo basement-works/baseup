@@ -7,7 +7,9 @@ const path = require("path");
 const { DumpWriter } = require("../writer");
 const { ZipWriter } = require("../zip");
 const { scan, compileExcludes } = require("../fswalk");
-const { stamp, safeName, applyRetention, cleanStaleParts } = require("../util");
+const { stamp, safeName } = require("../util");
+const { targetFor } = require("../targets");
+const { openOutput, retention } = require("./deliver");
 
 // Ekstensi yang sudah terkompres: disimpan tanpa kompresi ulang (lebih cepat).
 const PRECOMPRESSED = /\.(zip|gz|tgz|bz2|xz|7z|rar|zst|jpe?g|png|gif|webp|avif|heic|mp4|mkv|mov|avi|mp3|aac|ogg|flac|woff2?|pdf|docx|xlsx|pptx|jar|apk)$/i;
@@ -52,17 +54,15 @@ async function scanAll(job, ctx, warn) {
   return { list: result, files, bytes };
 }
 
-async function runZip(job, cfg, ctx, scanned, warn) {
+async function runZip(job, cfg, ctx, scanned, warn, target) {
   const root = job.destination || cfg.settings.defaultDestination;
   const prefix = safeName(job.name);
-  await fs.promises.mkdir(root, { recursive: true });
-  cleanStaleParts(root, prefix);
-  const finalPath = path.join(root, `${prefix}_${stamp()}.zip`);
-  const partPath = finalPath + ".part";
+  const fileName = `${prefix}_${stamp()}.zip`;
+  const out = await openOutput(target, root, fileName, prefix);
   const level = LEVELS[(job.options || {}).compression] ?? 6;
   const t0 = Date.now();
-  const item = { name: path.basename(finalPath), path: finalPath, size: 0, ok: false, error: null, fileCount: 0, skipped: 0 };
-  const writer = new DumpWriter(partPath);
+  const item = { name: fileName, path: out.finalPath, size: 0, ok: false, error: null, fileCount: 0, skipped: 0 };
+  const writer = new DumpWriter(out.writePath);
   const zip = new ZipWriter(writer);
   let done = 0;
   let doneBytes = 0;
@@ -95,16 +95,13 @@ async function runZip(job, cfg, ctx, scanned, warn) {
     }
     await zip.finish();
     await writer.close();
-    fs.renameSync(partPath, finalPath);
-    item.size = fs.statSync(finalPath).size;
+    item.size = await out.commit((sent, total) => ctx.progress({ phase: "upload", uploaded: sent, uploadTotal: total }));
     item.ok = true;
-    item.removed = applyRetention(root, prefix, "\\.zip", job.retention);
+    item.removed = await retention(target, root, prefix, "\\.zip", job.retention).catch(() => []);
   } catch (e) {
     writer.destroy();
     await new Promise((r) => setTimeout(r, 100));
-    try {
-      fs.unlinkSync(partPath);
-    } catch {}
+    await out.abort();
     item.error = ctx.signal.aborted ? "Dibatalkan" : e.message;
   }
   item.durationMs = Date.now() - t0;
@@ -127,8 +124,10 @@ async function walkDest(dir, base = "") {
   return out;
 }
 
-async function runMirror(job, cfg, ctx, scanned, warn) {
+async function runMirror(job, cfg, ctx, scanned, warn, loc) {
+  if (!loc.fs) throw new Error("Mode mirror hanya bisa ke komputer ini atau Network share. Gunakan Arsip ZIP untuk SFTP/S3.");
   const root = job.destination || cfg.settings.defaultDestination;
+  await loc.mkdirp(root);
   const opt = job.options || {};
   const excluded = compileExcludes(job.excludes);
   const items = [];
@@ -200,7 +199,18 @@ async function runFilesJob(job, cfg, ctx) {
   };
   const scanned = await scanAll(job, ctx, warn);
   if (!scanned.list.some((s) => !s.error)) throw new Error(scanned.list[0].error);
-  const items = (job.mode === "mirror" ? await runMirror(job, cfg, ctx, scanned, warn) : await runZip(job, cfg, ctx, scanned, warn));
+  const target = targetFor(cfg, job.targetId);
+  let items;
+  try {
+    try {
+      await target.prepare();
+    } catch (e) {
+      throw new Error(`Lokasi simpan "${target.name || job.destination}" tidak bisa diakses: ${e.message}`);
+    }
+    items = job.mode === "mirror" ? await runMirror(job, cfg, ctx, scanned, warn, target) : await runZip(job, cfg, ctx, scanned, warn, target);
+  } finally {
+    await target.close();
+  }
   if (job.mode !== "mirror") {
     // sumber yang tidak bisa diakses tetap dilaporkan
     for (const s of scanned.list.filter((x) => x.error)) items.push({ name: s.label, path: s.source, ok: false, error: s.error, size: 0 });

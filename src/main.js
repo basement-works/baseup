@@ -12,12 +12,15 @@ if (process.argv.includes("--agent")) {
   return;
 }
 
-const { BrowserWindow, Tray, Menu, ipcMain, dialog, shell, Notification, nativeImage, nativeTheme } = require("electron");
+const { BrowserWindow, Tray, Menu, ipcMain, dialog, shell, Notification, nativeImage, nativeTheme, clipboard } = require("electron");
 const store = require("./core/store");
 const { BackupEngine, drivers } = require("./core/engine");
 const { findTool } = require("./core/tools");
 const { scan } = require("./core/fswalk");
 const { friendlyError, withTimeout } = require("./core/util");
+const { createTarget, decryptTarget, SECRET_FIELDS } = require("./core/targets");
+const { disconnect: smbDisconnect } = require("./core/targets/smb");
+const { resetDriveCache } = require("./core/targets/local");
 const service = require("./service");
 
 const ASSETS = path.join(__dirname, "..", "assets");
@@ -39,7 +42,7 @@ let quitting = false;
 let trayHintShown = false;
 
 // ---------- Window ----------
-const TITLEBAR = { light: { color: "#fafafa", symbolColor: "#171717" }, dark: { color: "#0a0a0a", symbolColor: "#ededed" } };
+const TITLEBAR = { light: { color: "#f7f7f8", symbolColor: "#18181b" }, dark: { color: "#1c1c21", symbolColor: "#ececf1" } };
 let uiDark = nativeTheme.shouldUseDarkColors;
 
 function createWindow() {
@@ -175,15 +178,58 @@ function watchEvents() {
 }
 
 // ---------- Auto start ----------
+// Autostart hanya untuk aplikasi yang terpasang (bukan saat development / pengujian
+// dengan BASEUP_DATA_DIR), dan selalu menunjuk ke exe yang sedang dipakai sehingga
+// versi lama tidak ikut menyala saat login.
+const LEGACY_LOGIN_NAMES = ["com.baseup.app"];
 function applyLoginItem(enabled) {
   if (process.platform !== "win32" && process.platform !== "darwin") return;
-  const args = app.isPackaged ? ["--hidden"] : [app.getAppPath(), "--hidden"];
-  app.setLoginItemSettings({ openAtLogin: !!enabled, path: process.execPath, args });
+  if (!app.isPackaged || process.env.BASEUP_DATA_DIR) return;
+  for (const name of LEGACY_LOGIN_NAMES) app.setLoginItemSettings({ openAtLogin: false, name });
+  app.setLoginItemSettings({ openAtLogin: !!enabled, path: process.execPath, args: ["--hidden"] });
 }
 
 // ---------- IPC ----------
 function publicConfig(cfg) {
-  return { ...cfg, connections: cfg.connections.map((c) => ({ ...c, password: "", hasPassword: !!c.password })) };
+  const mask = (t) => {
+    const o = { ...t };
+    for (const f of SECRET_FIELDS) {
+      o["has_" + f] = !!o[f];
+      o[f] = "";
+    }
+    return o;
+  };
+  return {
+    ...cfg,
+    connections: cfg.connections.map((c) => ({ ...c, password: "", hasPassword: !!c.password })),
+    targets: (cfg.targets || []).map(mask),
+  };
+}
+
+// Target dari payload UI: { targetId } (tersimpan) atau { target } (draf di form).
+// Kolom rahasia yang kosong di draf diambil dari versi tersimpan.
+function targetFromPayload(payload = {}) {
+  const cfg = store.loadConfig();
+  const saved = (id) => (cfg.targets || []).find((t) => t.id === id);
+  if (payload.target) {
+    const draft = { ...payload.target };
+    const prev = draft.id ? saved(draft.id) : null;
+    for (const f of SECRET_FIELDS) if (!draft[f] && prev && prev[f]) draft[f] = store.decrypt(prev[f]);
+    return createTarget(draft);
+  }
+  if (!payload.targetId) return createTarget(null);
+  const t = saved(payload.targetId);
+  if (!t) throw new Error("Lokasi simpan tidak ditemukan.");
+  return createTarget(decryptTarget(t));
+}
+
+async function withTarget(payload, fn) {
+  const t = targetFromPayload(payload);
+  try {
+    return await withTimeout(Promise.resolve().then(() => fn(t)), 45000, "Lokasi simpan tidak merespons (45 dtk)");
+  } finally {
+    await t.close();
+  }
 }
 
 function connFromPayload(payload) {
@@ -208,6 +254,7 @@ const handlers = {
       dataDir: store.DATA_DIR,
       version: app.getVersion(),
       platform: process.platform,
+      hostname: require("os").hostname(),
     };
   },
   history({ limit = 500 } = {}) {
@@ -280,6 +327,71 @@ const handlers = {
     }
   },
 
+  saveTarget(payload) {
+    const cfg = store.loadConfig();
+    cfg.targets = cfg.targets || [];
+    const idx = cfg.targets.findIndex((t) => t.id === payload.id);
+    const prev = idx >= 0 ? cfg.targets[idx] : null;
+    const type = ["smb", "sftp", "s3"].includes(payload.type) ? payload.type : "smb";
+    const keep = { smb: ["host", "user", "domain"], sftp: ["host", "port", "user"], s3: ["endpoint", "region", "accessKey", "bucket", "pathStyle"] }[type];
+    const t = { id: prev ? prev.id : store.uid("tgt_"), type, name: String(payload.name || "").trim(), createdAt: prev ? prev.createdAt : new Date().toISOString() };
+    for (const k of keep) if (payload[k] !== undefined) t[k] = typeof payload[k] === "string" ? payload[k].trim() : payload[k];
+    for (const f of SECRET_FIELDS) {
+      if (payload[f]) t[f] = store.encrypt(payload[f]);
+      else if (prev && prev[f] && !payload["clear_" + f]) t[f] = prev[f];
+    }
+    if (!t.name) t.name = t.host || t.bucket || t.endpoint || type.toUpperCase();
+    if (idx >= 0) cfg.targets[idx] = t;
+    else cfg.targets.push(t);
+    store.saveConfig(cfg);
+    // Kredensial share berubah: lepas sesi lama agar login berikutnya memakai akun baru.
+    const credChanged = prev && prev.type === "smb" && (prev.host !== t.host || prev.user !== t.user || prev.domain !== t.domain || payload.password);
+    if (credChanged) smbDisconnect(prev.host).catch(() => {});
+    return publicConfig({ connections: [], targets: [t] }).targets[0];
+  },
+  copyText(text) {
+    clipboard.writeText(String(text || ""));
+    return true;
+  },
+  async saveTextFile({ defaultName, content, title }) {
+    const r = await dialog.showSaveDialog(win, { title: title || "Simpan file", defaultPath: path.join(app.getPath("desktop"), defaultName || "file.txt") });
+    if (r.canceled || !r.filePath) return null;
+    fs.writeFileSync(r.filePath, content, "utf8");
+    return r.filePath;
+  },
+  clearCaches() {
+    resetDriveCache();
+    return true;
+  },
+  deleteTarget(id) {
+    const cfg = store.loadConfig();
+    const used = cfg.jobs.filter((j) => j.targetId === id);
+    if (used.length) throw new Error(`Lokasi masih dipakai oleh: ${used.map((j) => j.name).join(", ")}`);
+    cfg.targets = (cfg.targets || []).filter((t) => t.id !== id);
+    store.saveConfig(cfg);
+    return true;
+  },
+  testTarget(payload) {
+    const t0 = Date.now();
+    return withTarget(payload, async (t) => ({ ...(await t.test()), ms: Date.now() - t0 }));
+  },
+  // Isi sebuah folder di lokasi simpan; tanpa path = daftar drive/share/bucket.
+  browse(payload) {
+    return withTarget(payload, async (t) => {
+      await t.prepare();
+      if (!payload.path) return { path: "", roots: true, entries: await t.roots() };
+      const entries = await t.list(payload.path);
+      return { path: payload.path, entries, space: await t.space(payload.path).catch(() => null) };
+    });
+  },
+  makeFolder(payload) {
+    return withTarget(payload, async (t) => {
+      await t.prepare();
+      const p = t.join(payload.path, payload.name);
+      await t.mkdir(p);
+      return p;
+    });
+  },
   saveJob(job) {
     const cfg = store.loadConfig();
     const idx = cfg.jobs.findIndex((j) => j.id === job.id);
@@ -291,6 +403,7 @@ const handlers = {
       enabled: job.enabled !== false,
       schedule: job.schedule,
       destination: String(job.destination || "").trim(),
+      targetId: job.targetId || null,
       options: job.options || {},
       retention: job.retention,
       createdAt: prev ? prev.createdAt : new Date().toISOString(),
@@ -390,8 +503,12 @@ const handlers = {
     return r;
   },
   async uninstallService() {
-    const r = await service.uninstall();
-    if (r.ok) handlers.saveSettings({ serviceInstalled: false });
+    const r = await service.uninstall(app);
+    if (r.ok) {
+      handlers.saveSettings({ serviceInstalled: false });
+      // Kembali ke mode tray: scheduler aplikasi ini langsung mengambil alih.
+      engine.takeOver();
+    }
     return r;
   },
   restartService() {
@@ -430,10 +547,8 @@ app.on("before-quit", () => {
 app.whenReady().then(() => {
   store.ensureDirs();
   const cfg = store.loadConfig();
-  if (!fs.existsSync(store.P.config)) {
-    store.saveConfig(cfg);
-    applyLoginItem(cfg.settings.startWithWindows);
-  }
+  if (!fs.existsSync(store.P.config)) store.saveConfig(cfg);
+  applyLoginItem(cfg.settings.startWithWindows);
   nativeTheme.themeSource = cfg.settings.theme || "system";
   uiDark = nativeTheme.shouldUseDarkColors;
   engine = new BackupEngine({ mode: "desktop" });

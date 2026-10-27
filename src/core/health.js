@@ -3,7 +3,8 @@
 // Hasil: { [key]: { ok, error, label, kind, ref } }
 const fs = require("fs");
 const { drivers, resolveConnection } = require("./runners/database");
-const { withTimeout, assertWritable, friendlyError } = require("./util");
+const { withTimeout, friendlyError } = require("./util");
+const { targetFor } = require("./targets");
 
 async function check(fn) {
   try {
@@ -47,13 +48,21 @@ async function checkAll(cfg) {
       };
     }
     const d = j.destination || cfg.settings.defaultDestination;
-    if (!dests.has(d)) dests.set(d, []);
-    dests.get(d).push(j);
+    const key = `${j.targetId || "local"}|${d}`;
+    if (!dests.has(key)) dests.set(key, { dir: d, targetId: j.targetId, jobs: [] });
+    dests.get(key).jobs.push(j);
   }
 
   await Promise.all(
-    [...dests.entries()].map(async ([dir, js]) => {
-      const r = await check(() => withTimeout(assertWritable(dir), 15000, "Folder tujuan tidak merespons"));
+    [...dests.values()].map(async ({ dir, targetId, jobs: js }) => {
+      const r = await check(async () => {
+        const t = targetFor(cfg, targetId);
+        try {
+          await withTimeout(t.prepare().then(() => t.writable(dir)), 30000, "Lokasi simpan tidak merespons (30 dtk)");
+        } finally {
+          await t.close();
+        }
+      });
       for (const j of js) {
         out[`dest:${j.id}`] = { ...r, error: r.ok ? null : `Folder tujuan tidak bisa ditulis (${dir}): ${r.error}`, kind: "destination", ref: j.id, label: j.name };
       }

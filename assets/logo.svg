@@ -1,35 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- BaseUp by basement. — silinder database (Base) + chevron naik (Up) -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1d1d1f"/>
-      <stop offset="1" stop-color="#050505"/>
-    </linearGradient>
-    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="0.48" stop-color="#e4e4e7"/>
-      <stop offset="0.52" stop-color="#c4c4c8"/>
-      <stop offset="1" stop-color="#f4f4f5"/>
-    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2e36"/><stop offset="1" stop-color="#16161a"/></linearGradient>
+    <linearGradient id="ind" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b93ff"/><stop offset="1" stop-color="#4f46e5"/></linearGradient>
   </defs>
-  <!-- plat dasar -->
   <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
-  <rect x="9" y="9" width="238" height="238" rx="55" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="2"/>
-  <!-- garis grid teknis -->
-  <path d="M40 128H52M204 128H216M128 40V50M128 206V216" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3" stroke-linecap="square"/>
-  <!-- huruf B: armor bersudut dengan dua lubang (counter) -->
-  <path fill="url(#metal)" fill-rule="evenodd" d="
-    M60 48 H166 L198 80 V106 L184 124 L202 142 V178 L172 208 H60 L48 196 V60 Z
-    M100 82 V110 H152 L160 102 V90 L152 82 Z
-    M100 142 V174 H156 L164 166 V150 L156 142 Z"/>
-  <!-- sambungan plat (seam) -->
-  <path d="M48 126 H100 M100 82 L84 66 M100 174 L84 190 M184 124 H202" stroke="#0b0b0c" stroke-width="5" fill="none"/>
-  <!-- aksen hazard -->
-  <path d="M60 116 H92 V136 H60 Z" fill="#ff5a1f"/>
-  <path d="M66 136 L76 116 M78 136 L88 116" stroke="#0b0b0c" stroke-width="4"/>
-  <!-- ventilasi -->
-  <path d="M176 152 L188 152 M176 162 L188 162 M176 172 L184 172" stroke="#0b0b0c" stroke-width="4" stroke-linecap="square"/>
-  <!-- baut -->
-  <circle cx="70" cy="64" r="5" fill="#0b0b0c"/>
-  <circle cx="70" cy="192" r="5" fill="#0b0b0c"/>
-  <circle cx="176" cy="66" r="4" fill="#0b0b0c"/>
+  <rect x="8.75" y="8.75" width="238.5" height="238.5" rx="55.25" fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="1.5"/>
+  <g fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="128" cy="112" rx="62" ry="19"/>
+    <path d="M66 112 V184 A62 19 0 0 0 190 184 V112"/>
+    <path d="M66 148 A62 19 0 0 0 190 148"/>
+  </g>
+  <path d="M94 74 L128 44 L162 74" fill="none" stroke="url(#ind)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
