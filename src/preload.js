@@ -1,5 +1,9 @@
 "use strict";
+// Jembatan aman renderer <-> proses utama. window.api.<nama>(arg) memanggil handler
+// IPC dengan nama yang sama; daftar nama diambil dari proses utama (src/main/ipc).
 const { contextBridge, ipcRenderer } = require("electron");
+
+const EVENTS = ["history-updated", "events-updated", "open-event", "lock-changed", "restore-progress"];
 
 const call = async (name, arg) => {
   const r = await ipcRenderer.invoke(name, arg);
@@ -7,19 +11,10 @@ const call = async (name, arg) => {
   return r.data;
 };
 
-const names = [
-  "snapshot", "history", "clearHistory", "events", "clearEvents", "checkHealth",
-  "saveConnection", "deleteConnection", "testConnection", "listDatabases",
-  "saveJob", "deleteJob", "setJobEnabled", "runJob", "cancelJob", "scanFolder",
-  "saveTarget", "deleteTarget", "testTarget", "browse", "makeFolder", "copyText", "saveTextFile", "clearCaches",
-  "saveSettings", "setTitleBar", "detectTools", "pickFolder", "pickFolders", "pickFile", "openPath", "showItem",
-  "serviceStatus", "installService", "uninstallService", "restartService", "quit",
-];
-
 const api = {};
-for (const n of names) api[n] = (arg) => call(n, arg);
+for (const name of ipcRenderer.sendSync("baseup:handlers")) api[name] = (arg) => call(name, arg);
 api.on = (channel, cb) => {
-  if (["history-updated", "events-updated", "open-event"].includes(channel)) ipcRenderer.on(channel, (_e, payload) => cb(payload));
+  if (EVENTS.includes(channel)) ipcRenderer.on(channel, (_e, payload) => cb(payload));
 };
 
 contextBridge.exposeInMainWorld("api", api);

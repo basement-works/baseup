@@ -113,7 +113,7 @@ async function dumpBuiltin(c, db, writer, opt, onProgress, signal) {
 
     await w(
       `-- --------------------------------------------------------\n` +
-      `-- BaseUp SQL Dump\n` +
+      `-- Baseup SQL Dump\n` +
       `-- Host       : ${c.host}:${c.port || 3306}\n` +
       `-- Server     : ${ver.v}\n` +
       `-- Database   : ${db}\n` +
@@ -303,4 +303,4 @@ async function dump(c, db, writer, opt, onProgress, signal, settings) {
   return dumpBuiltin(c, db, writer, opt, onProgress, signal);
 }
 
-module.exports = { testConnection, listDatabases, dump, defaultPort: 3306 };
+module.exports = { testConnection, listDatabases, dump, connect, quoteIdent: qi, defaultPort: 3306 };

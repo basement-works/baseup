@@ -61,4 +61,4 @@ async function dump(c, db, writer, opt, onProgress, signal, settings) {
   });
 }
 
-module.exports = { testConnection, listDatabases, dump, defaultPort: 5432 };
+module.exports = { testConnection, listDatabases, dump, client, defaultPort: 5432 };

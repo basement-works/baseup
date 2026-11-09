@@ -13,7 +13,7 @@ const TASK_NAME = "BackupAgent";
 const TASK_FULL = `${TASK_PATH}${TASK_NAME}`;
 
 function agentCommand(app) {
-  // Saat development: electron.exe <folder app> --agent ; saat terpasang: BaseUp.exe --agent
+  // Saat development: electron.exe <folder app> --agent ; saat terpasang: Baseup.exe --agent
   const exe = process.execPath;
   const args = app.isPackaged ? ["--agent"] : [app.getAppPath(), "--agent"];
   return { exe, args };
@@ -77,7 +77,7 @@ $action = New-ScheduledTaskAction -Execute ${q(exe)} -Argument ${q(argStr)} -Wor
 $trigger = New-ScheduledTaskTrigger -AtStartup
 $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskPath ${q(TASK_PATH)} -TaskName ${q(TASK_NAME)} -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'BaseUp by basement. - backup otomatis di latar belakang' -Force | Out-Null
+Register-ScheduledTask -TaskPath ${q(TASK_PATH)} -TaskName ${q(TASK_NAME)} -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Baseup by basement. - backup otomatis di latar belakang' -Force | Out-Null
 # izinkan user biasa membaca status task (agar aplikasi bisa mendeteksinya)
 try {
   $svc = New-Object -ComObject Schedule.Service; $svc.Connect()

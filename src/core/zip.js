@@ -3,9 +3,11 @@
 // - Kompresi deflate per file, CRC dihitung sambil membaca (pakai data descriptor)
 // - Otomatis ZIP64 untuk file/arsip > 4 GB atau > 65535 entri
 // - Nama file UTF-8; file yang tidak bisa dibuka (terkunci) dilewati, bukan menggagalkan arsip
+// - Opsional: isi file dienkripsi AES-256 (WinZip AE-2) bila password diberikan
 const fs = require("fs");
 const zlib = require("zlib");
 const { once } = require("events");
+const { encryptor, aesExtra } = require("./zipcrypto");
 
 const MAX32 = 0xffffffff;
 const ZIP64_THRESHOLD = 0xffff0000;
@@ -27,8 +29,10 @@ function u64(n) {
 
 class ZipWriter {
   // out: objek dengan async write(buffer) (mis. DumpWriter)
-  constructor(out) {
+  // password: bila diisi, isi setiap file dienkripsi AES-256 (nama file tetap terlihat)
+  constructor(out, { password = null } = {}) {
     this.out = out;
+    this.password = password || null;
     this.offset = 0;
     this.entries = [];
   }
@@ -38,11 +42,11 @@ class ZipWriter {
     await this.out.write(buf);
   }
 
-  _localHeader(nameBuf, dt, zip64, method, flags) {
-    const extra = zip64 ? Buffer.concat([Buffer.from([0x01, 0x00, 0x10, 0x00]), u64(0), u64(0)]) : Buffer.alloc(0);
+  _localHeader(nameBuf, dt, zip64, method, flags, aes = false) {
+    const extra = Buffer.concat([zip64 ? Buffer.concat([Buffer.from([0x01, 0x00, 0x10, 0x00]), u64(0), u64(0)]) : Buffer.alloc(0), aes ? aesExtra(8) : Buffer.alloc(0)]);
     const h = Buffer.alloc(30);
     h.writeUInt32LE(0x04034b50, 0);
-    h.writeUInt16LE(zip64 ? 45 : 20, 4);
+    h.writeUInt16LE(aes ? 51 : zip64 ? 45 : 20, 4);
     h.writeUInt16LE(flags, 6);
     h.writeUInt16LE(method, 8);
     h.writeUInt16LE(dt.time, 10);
@@ -74,19 +78,27 @@ class ZipWriter {
     const nameBuf = Buffer.from(name, "utf8");
     const dt = dosDateTime(mtimeMs);
     const zip64 = size >= ZIP64_THRESHOLD || this.offset >= ZIP64_THRESHOLD;
-    const flags = 0x0008 | 0x0800; // data descriptor + UTF-8
+    const aes = !!this.password;
+    const flags = 0x0008 | 0x0800 | (aes ? 0x0001 : 0); // data descriptor + UTF-8 (+ terenkripsi)
+    const method = aes ? 99 : 8;
     const offset = this.offset;
     let crc = 0;
     let usize = 0;
     let csize = 0;
     let readError = null;
     try {
-      await this._write(this._localHeader(nameBuf, dt, zip64, 8, flags));
+      await this._write(this._localHeader(nameBuf, dt, zip64, method, flags, aes));
+      const enc = aes ? encryptor(this.password) : null;
+      if (enc) {
+        csize += enc.header.length;
+        await this._write(enc.header);
+      }
       const deflate = zlib.createDeflateRaw({ level });
       const pump = (async () => {
         for await (const chunk of deflate) {
-          csize += chunk.length;
-          await this._write(chunk);
+          const out = enc ? enc.encrypt(chunk) : chunk;
+          csize += out.length;
+          await this._write(out);
         }
       })();
       try {
@@ -106,13 +118,18 @@ class ZipWriter {
       }
       deflate.end();
       await pump;
+      if (enc) {
+        const code = enc.authCode();
+        csize += code.length;
+        await this._write(code);
+      }
     } finally {
       await fh.close().catch(() => {});
     }
     const useZip64 = zip64 || usize >= MAX32 || csize >= MAX32;
     const dd = useZip64 ? Buffer.alloc(24) : Buffer.alloc(16);
     dd.writeUInt32LE(0x08074b50, 0);
-    dd.writeUInt32LE(crc >>> 0, 4);
+    dd.writeUInt32LE(aes ? 0 : crc >>> 0, 4); // AE-2: CRC tidak disimpan, integritas lewat HMAC
     if (useZip64) {
       dd.writeBigUInt64LE(BigInt(csize), 8);
       dd.writeBigUInt64LE(BigInt(usize), 16);
@@ -121,7 +138,7 @@ class ZipWriter {
       dd.writeUInt32LE(usize, 12);
     }
     await this._write(dd);
-    this.entries.push({ nameBuf, dt, crc: crc >>> 0, csize, usize, offset, method: 8, flags, zip64: useZip64 });
+    this.entries.push({ nameBuf, dt, crc: aes ? 0 : crc >>> 0, csize, usize, offset, method, flags, zip64: useZip64, aes });
     if (readError) return { ok: true, partial: true, bytes: usize, error: `terbaca sebagian: ${readError.message}` };
     return { ok: true, bytes: usize };
   }
@@ -137,12 +154,15 @@ class ZipWriter {
         if (e.offset >= MAX32 || e.zip64) extraFields.push(u64(e.offset));
       }
       const body = Buffer.concat(extraFields);
-      const extra = body.length ? Buffer.concat([Buffer.from([0x01, 0x00]), Buffer.from([body.length & 0xff, body.length >> 8]), body]) : Buffer.alloc(0);
+      const extra = Buffer.concat([
+        body.length ? Buffer.concat([Buffer.from([0x01, 0x00]), Buffer.from([body.length & 0xff, body.length >> 8]), body]) : Buffer.alloc(0),
+        e.aes ? aesExtra(8) : Buffer.alloc(0),
+      ]);
       const useBig = (cond) => (big && (cond || e.zip64) ? MAX32 : null);
       const h = Buffer.alloc(46);
       h.writeUInt32LE(0x02014b50, 0);
-      h.writeUInt16LE(big ? 45 : 20, 4); // version made by (MS-DOS)
-      h.writeUInt16LE(big ? 45 : 20, 6);
+      h.writeUInt16LE(e.aes ? 51 : big ? 45 : 20, 4); // version made by (MS-DOS)
+      h.writeUInt16LE(e.aes ? 51 : big ? 45 : 20, 6);
       h.writeUInt16LE(e.flags, 8);
       h.writeUInt16LE(e.method, 10);
       h.writeUInt16LE(e.dt.time, 12);

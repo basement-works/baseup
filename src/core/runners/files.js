@@ -9,7 +9,7 @@ const { ZipWriter } = require("../zip");
 const { scan, compileExcludes } = require("../fswalk");
 const { stamp, safeName } = require("../util");
 const { targetFor } = require("../targets");
-const { openOutput, retention } = require("./deliver");
+const { openOutput, retention, jobPassword } = require("./deliver");
 
 // Ekstensi yang sudah terkompres: disimpan tanpa kompresi ulang (lebih cepat).
 const PRECOMPRESSED = /\.(zip|gz|tgz|bz2|xz|7z|rar|zst|jpe?g|png|gif|webp|avif|heic|mp4|mkv|mov|avi|mp3|aac|ogg|flac|woff2?|pdf|docx|xlsx|pptx|jar|apk)$/i;
@@ -58,12 +58,13 @@ async function runZip(job, cfg, ctx, scanned, warn, target) {
   const root = job.destination || cfg.settings.defaultDestination;
   const prefix = safeName(job.name);
   const fileName = `${prefix}_${stamp()}.zip`;
-  const out = await openOutput(target, root, fileName, prefix);
+  const password = jobPassword(job);
+  const out = await openOutput(target, root, fileName, prefix, { verify: job.verify !== false, password, signal: ctx.signal, onVerify: () => ctx.progress({ phase: "verify" }, true) });
   const level = LEVELS[(job.options || {}).compression] ?? 6;
   const t0 = Date.now();
   const item = { name: fileName, path: out.finalPath, size: 0, ok: false, error: null, fileCount: 0, skipped: 0 };
   const writer = new DumpWriter(out.writePath);
-  const zip = new ZipWriter(writer);
+  const zip = new ZipWriter(writer, { password });
   let done = 0;
   let doneBytes = 0;
   try {
@@ -97,6 +98,8 @@ async function runZip(job, cfg, ctx, scanned, warn, target) {
     await writer.close();
     item.size = await out.commit((sent, total) => ctx.progress({ phase: "upload", uploaded: sent, uploadTotal: total }));
     item.ok = true;
+    item.encrypted = !!password;
+    item.verified = out.verification;
     item.removed = await retention(target, root, prefix, "\\.zip", job.retention).catch(() => []);
   } catch (e) {
     writer.destroy();

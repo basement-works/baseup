@@ -34,7 +34,7 @@ function netError(text, host) {
     1909: "Akun terkunci di server.",
     2242: "Password akun sudah kedaluwarsa.",
   };
-  return map[code] || text.trim().split(/\r?\n/).filter(Boolean).slice(-2).join(" ") || "Gagal terhubung ke server.";
+  return map[code] || text.trim().split(/\r?\n/).filter(Boolean).slice(-2).join(" ") || `Server "${host}" tidak merespons. Pastikan komputer ini terhubung ke jaringan server (LAN/VPN), server menyala, dan File Sharing (port 445) tidak diblokir firewall.`;
 }
 
 // Parsing keluaran `net view \\host /all` (kolom: nama share, tipe, ...).
@@ -78,7 +78,7 @@ class SmbTarget extends LocalTarget {
     let r = await this.connect();
     if (!r.ok && /1219/.test(r.out + r.err)) {
       // Sesi lama ke server ini (mis. dengan kredensial sebelumnya) dilepas lalu login ulang,
-      // agar akun yang diisi di BaseUp benar-benar dipakai.
+      // agar akun yang diisi di Baseup benar-benar dipakai.
       await disconnect(this.host);
       r = await this.connect();
     }
@@ -142,7 +142,7 @@ class SmbTarget extends LocalTarget {
         const admin = /^\\\\[^\\]+\\[A-Za-z]\$/.test(dir);
         throw new Error(
           admin
-            ? `Akses ke partisi ${dir} ditolak. Windows membatasi akun administrator lokal yang login lewat jaringan. Gunakan "Siapkan server" untuk membuat folder share khusus BaseUp.`
+            ? `Akses ke partisi ${dir} ditolak. Windows membatasi akun administrator lokal yang login lewat jaringan. Gunakan "Siapkan server" untuk membuat folder share khusus Baseup.`
             : `Akses ke ${dir} ditolak untuk akun ${this.account || "Windows saat ini"}.`,
         );
       }

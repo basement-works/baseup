@@ -252,6 +252,14 @@ class S3Target {
     }
   }
 
+  // Unduh objek (dipakai restore). Isi ditampung di memori sebelum ditulis.
+  async download(remote, local, onBytes) {
+    const { bucket, key } = splitPath(remote);
+    const r = await this.request("GET", bucket, key);
+    await fs.promises.writeFile(local, r.body);
+    if (onBytes) onBytes(r.body.length);
+  }
+
   async listFiles(dir) {
     const { bucket, key } = splitPath(dir);
     const prefix = key ? key.replace(/\/?$/, "/") : "";

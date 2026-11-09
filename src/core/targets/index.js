@@ -4,15 +4,18 @@
 //   smb   : share Windows/NAS di server lain (dengan kredensial)
 //   sftp  : server via SSH/SFTP (Linux, Windows OpenSSH, VPS)
 //   s3    : object storage S3-compatible (AWS, R2, MinIO, Wasabi, B2, ...)
+//   gdrive / onedrive : Google Drive dan OneDrive lewat API resmi (OAuth)
 // Target "fs" (local, smb) ditulis langsung; target lain lewat file staging
 // lokal yang kemudian diunggah.
 const { LocalTarget } = require("./local");
 const { SmbTarget } = require("./smb");
 const { SftpTarget } = require("./sftp");
 const { S3Target } = require("./s3");
+const { CloudTarget } = require("./cloud");
 const store = require("../store");
 
-const SECRET_FIELDS = ["password", "secretKey", "passphrase", "privateKey"];
+const SECRET_FIELDS = ["password", "secretKey", "passphrase", "privateKey", "refreshToken", "clientSecret"];
+const CLOUD_TYPES = ["gdrive", "onedrive"];
 
 function decryptTarget(t) {
   const out = { ...t };
@@ -25,6 +28,7 @@ function createTarget(t) {
   if (t.type === "smb") return new SmbTarget(t);
   if (t.type === "sftp") return new SftpTarget(t);
   if (t.type === "s3") return new S3Target(t);
+  if (CLOUD_TYPES.includes(t.type)) return new CloudTarget(t);
   throw new Error(`Tipe lokasi simpan tidak dikenal: ${t.type}`);
 }
 
@@ -60,4 +64,4 @@ async function remoteRetention(target, dir, prefix, extPattern, ret) {
   return deleted;
 }
 
-module.exports = { createTarget, targetFor, decryptTarget, remoteRetention, SECRET_FIELDS };
+module.exports = { createTarget, targetFor, decryptTarget, remoteRetention, SECRET_FIELDS, CLOUD_TYPES };

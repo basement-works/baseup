@@ -1,5 +1,5 @@
 "use strict";
-// Hook electron-builder: buang file runtime Chromium yang tidak dipakai BaseUp
+// Hook electron-builder: buang file runtime Chromium yang tidak dipakai Baseup
 // agar installer lebih kecil. dxcompiler/dxil hanya untuk WebGPU (shader D3D12).
 const fs = require("fs");
 const path = require("path");

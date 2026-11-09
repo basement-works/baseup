@@ -47,6 +47,16 @@ function resolveFile(c, db) {
   return t.isDir ? path.join(t.p, db) : t.p;
 }
 
+// Seperti resolveFile, tapi tidak melempar error bila path belum ada
+// (dipakai untuk menampilkan / memilih file tujuan restore).
+function filePathOf(c, db) {
+  try {
+    return resolveFile(c, db);
+  } catch {
+    return c.path;
+  }
+}
+
 async function listDatabases(c) {
   const t = target(c);
   const files = t.isDir
@@ -105,7 +115,7 @@ async function dump(c, db, writer, opt, onProgress, signal) {
     const v = conn.prepare("SELECT sqlite_version() AS v").get().v;
 
     await w(
-      `-- BaseUp SQL Dump (SQLite ${v})\n-- File     : ${file}\n-- Dibuat   : ${new Date().toISOString()}\n\n` +
+      `-- Baseup SQL Dump (SQLite ${v})\n-- File     : ${file}\n-- Dibuat   : ${new Date().toISOString()}\n\n` +
         "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n\n",
     );
 
@@ -167,4 +177,4 @@ async function dump(c, db, writer, opt, onProgress, signal) {
   }
 }
 
-module.exports = { testConnection, listDatabases, dump, defaultPort: null, isSqliteFile };
+module.exports = { testConnection, listDatabases, dump, defaultPort: null, isSqliteFile, filePathOf };

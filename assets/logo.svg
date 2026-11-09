@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- BaseUp by basement. — silinder database (Base) + chevron naik (Up) -->
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2e36"/><stop offset="1" stop-color="#16161a"/></linearGradient>
-    <linearGradient id="ind" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b93ff"/><stop offset="1" stop-color="#4f46e5"/></linearGradient>
-  </defs>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
-  <rect x="8.75" y="8.75" width="238.5" height="238.5" rx="55.25" fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="1.5"/>
-  <g fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
-    <ellipse cx="128" cy="112" rx="62" ry="19"/>
-    <path d="M66 112 V184 A62 19 0 0 0 190 184 V112"/>
-    <path d="M66 148 A62 19 0 0 0 190 148"/>
-  </g>
-  <path d="M94 74 L128 44 L162 74" fill="none" stroke="url(#ind)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><!-- Baseup by basement. --><rect width="256" height="256" rx="58" fill="#1d1f23"/><path d="M52 58A76 26 0 1 1 204 58A76 26 0 1 1 52 58Z" fill="#ff5a1f"/><path d="M52 86A76 26 0 0 0 204 86V136A76 26 0 0 1 52 136Z" fill="#eceae6"/><path d="M52 148A76 26 0 0 0 204 148V198A76 26 0 0 1 52 198Z" fill="#eceae6"/></svg>

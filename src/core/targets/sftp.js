@@ -149,6 +149,18 @@ class SftpTarget {
     await this.call("unlink", probe).catch(() => {});
   }
 
+  // Unduh file (dipakai restore).
+  async download(remote, local, onBytes) {
+    await this.prepare();
+    let last = 0;
+    await this.call("fastGet", remote, local, {
+      step: (done) => {
+        if (onBytes) onBytes(done - last);
+        last = done;
+      },
+    });
+  }
+
   async upload(local, remote, onBytes) {
     await this.prepare();
     await this.mkdirp(this.dirname(remote));

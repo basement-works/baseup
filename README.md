@@ -1,4 +1,4 @@
-# BaseUp — by basement.
+# Baseup — by basement.
 
 Aplikasi desktop Windows untuk **backup otomatis database dan folder sistem** dalam satu tempat.
 
@@ -28,16 +28,24 @@ Aplikasi desktop Windows untuk **backup otomatis database dan folder sistem** da
 
 - **Folder baru**: bisa dibuat langsung dari penjelajah folder.
 - **SFTP/S3**: backup ditulis dulu ke staging lokal lalu diunggah. File besar memakai multipart upload, dan retensi juga berjalan di server/cloud.
-- **Mode mirror**: hanya untuk komputer ini dan Network share. SFTP/S3 memakai Arsip ZIP.
+- **Google Drive & OneDrive**: login akun lewat browser (OAuth + PKCE), upload bertahap per 10 MB, retensi, dan cek kuota. Butuh Client ID aplikasi OAuth milik Anda (Google Cloud Console / Azure App registrations).
+- **Mode mirror**: hanya untuk komputer ini dan Network share. SFTP, S3, Google Drive, dan OneDrive memakai Arsip ZIP.
 
 **Lainnya**
 - **Jadwal**: sekali, interval (menit/jam/hari), harian (beberapa jam per hari), mingguan, bulanan, plus tanggal mulai berlaku dan pratinjau 5 jadwal berikutnya.
 - **Single & multi database**: satu, beberapa, atau "semua database" (database baru ikut otomatis).
 - **Retensi otomatis**: N backup terakhir atau N hari.
+- **Verifikasi backup**: hasil dibaca ulang dari lokasi simpan; setiap entri ZIP dicek CRC-nya dan dump SQL harus lengkap sampai penanda akhir. Bisa diverifikasi ulang dari Riwayat.
+- **Restore satu klik**: dari Riwayat, kembalikan backup ke database baru (disarankan) atau timpa database asli (Baseup membuat backup pengaman lebih dulu). Arsip folder bisa diekstrak ke folder baru atau ke lokasi asli. File di SFTP/S3/Google Drive/OneDrive diunduh otomatis.
+- **Enkripsi AES-256**: file backup menjadi ZIP berpassword standar WinZip AES, jadi bisa dibuka dengan 7-Zip atau WinRAR tanpa Baseup. Password disimpan terenkripsi dan tidak pernah dikirim ke tampilan.
+- **Coba ulang otomatis**: backup gagal dicoba lagi 0–5 kali dengan jeda yang bisa diatur.
+- **Peringatan**: jadwal terlewat (komputer/aplikasi mati), backup tertinggal (berhasil terakhir terlalu lama), dan disk/kuota cloud hampir penuh.
 - **Notifikasi**:
   - Notifikasi Windows dan pusat notifikasi (ikon lonceng) untuk backup berhasil, gagal, atau sebagian.
   - **Pemeriksaan berkala** koneksi database dan folder sumber/tujuan, dengan pemberitahuan saat bermasalah dan saat pulih.
 - **Riwayat lengkap**: per item, lokasi file, ukuran, durasi, dan file yang dilewati.
+- **Password aplikasi**: layar kunci saat Baseup dibuka, saat dibuka lagi dari tray, dan saat Windows dikunci. Backup terjadwal tetap berjalan.
+- **Tur pengenalan & Mulai cepat**: saat pertama dibuka, tur beranimasi menyorot setiap menu beserta fungsi dan langkah pemakaiannya (bisa dibuka lagi lewat tombol **?**). Checklist di Ringkasan memandu sampai backup pertama berhasil.
 - **Tampilan**: tema terang/gelap dengan font Geist & Geist Mono (offline).
 
 ## Menjalankan
@@ -53,10 +61,10 @@ Membuat installer (hasil di `release/`):
 pnpm dist
 ```
 
-Membuat ulang ikon dari `assets/logo.svg`:
+Membuat ulang logo, ikon, dan seluruh brand kit (lihat [assets/brand](assets/brand/README.md)):
 
 ```bash
-pnpm icons
+pnpm brand
 ```
 
 ## Backup tetap berjalan saat aplikasi ditutup
@@ -70,7 +78,7 @@ Scheduler terpisah dari jendela. Atur di **Pengaturan → Layanan latar belakang
 
 Hanya **satu** scheduler aktif pada satu waktu (`engine.lock`), jadi tidak ada backup ganda. Bila service terpasang, aplikasi desktop menyerahkan jadwal ke service dan berfungsi sebagai panel kontrol.
 
-> Akun SYSTEM tidak bisa memakai drive jaringan yang di-*map* (mis. `Z:`) atau izin akun Windows Anda. Untuk menyimpan ke server lain, buat **Lokasi simpan → Network share** dengan username & password server. BaseUp akan login ke server sendiri (`net use`) sebelum menulis.
+> Akun SYSTEM tidak bisa memakai drive jaringan yang di-*map* (mis. `Z:`) atau izin akun Windows Anda. Untuk menyimpan ke server lain, buat **Lokasi simpan → Network share** dengan username & password server. Baseup akan login ke server sendiri (`net use`) sebelum menulis.
 >
 > Kembali ke mode tray: **Pengaturan → Beralih ke mode tray**. Service dicopot, proses agent dihentikan, dan aplikasi langsung mengambil alih jadwal.
 >
@@ -78,7 +86,7 @@ Hanya **satu** scheduler aktif pada satu waktu (`engine.lock`), jadi tidak ada b
 
 ## Data aplikasi
 
-`C:\ProgramData\BaseUp` (bisa diubah lewat env `BASEUP_DATA_DIR`):
+`C:\ProgramData\Baseup` (bisa diubah lewat env `BASEUP_DATA_DIR`):
 
 | File | Isi |
 |---|---|
@@ -96,20 +104,53 @@ Hanya **satu** scheduler aktif pada satu waktu (`engine.lock`), jadi tidak ada b
 
 ```
 src/
-  main.js              proses utama Electron (window, tray, IPC, notifikasi)
-  agent.js             mode headless / service (--agent)
-  service.js           pasang/copot service Windows
-  core/
-    engine.js          scheduler, lock, eksekusi job, health check, event
-    runners/database.js  job database   runners/files.js  job folder (ZIP / mirror)
-    runners/deliver.js   mengantar file ke lokasi simpan (langsung / staging + upload)
-    targets/           local.js, smb.js, sftp.js, s3.js (klien S3 SigV4 + multipart)
-    drivers/           mysql.js, postgres.js, sqlite.js
-    zip.js             penulis ZIP streaming + ZIP64
-    fswalk.js          pemindai folder + pola pengecualian
-    health.js          pemeriksaan koneksi & folder
-    schedule.js        perhitungan jadwal (dipakai engine & UI)
-    store.js, util.js, writer.js, tools.js
-  renderer/            UI (HTML/CSS/JS tanpa framework; render via DOM morph)
-assets/                logo.svg, ikon, font Geist (OFL)
+  main.js                 titik masuk Electron: --agent, single instance, siklus hidup
+  preload.js              jembatan aman: window.api.<nama>() -> handler IPC bernama sama
+  agent.js                mode headless / Service Windows (--agent)
+  service.js              pasang/copot Service Windows (Task Scheduler)
+  main/                   proses utama
+    state.js              status bersama (jendela, engine, keluar)
+    window.js, tray.js    jendela utama & menu system tray
+    lock.js               kunci aplikasi (handler yang boleh dipanggil saat terkunci)
+    notifications.js      notifikasi Windows dari events.jsonl
+    autostart.js          jalankan saat login Windows
+    sanitize.js           normalisasi form & penyamaran rahasia (fungsi murni, diuji)
+    ipc/                  handler per domain: data, settings, connections, targets,
+                          jobs, backups (restore & verifikasi), system, security
+  core/                   logika backup, tanpa Electron (dipakai aplikasi & service)
+    engine.js             scheduler, kepemilikan lock, eksekusi job, retry, health
+    messages.js           teks event & notifikasi
+    runners/              database.js, files.js (ZIP / mirror), deliver.js (kirim + verifikasi)
+    targets/              local, smb, sftp, s3 (SigV4 + multipart), cloud (Google Drive & OneDrive)
+    drivers/              mysql, postgres, sqlite
+    zip.js, unzip.js      tulis & baca ZIP streaming (ZIP64, AES-256)
+    zipcrypto.js          WinZip AES-256 (AE-2)
+    verify.js             verifikasi file backup
+    restore.js            restore database & folder (pemecah SQL streaming)
+    restore-task.js       alur restore dari satu entri riwayat
+    health.js, schedule.js, oauth.js, auth.js, fswalk.js, store.js, util.js, writer.js, tools.js
+  renderer/               UI (HTML/CSS/JS tanpa framework; render via DOM morph)
+    lib.js                ikon, format, morph       targets.js  model lokasi simpan
+    forms/                dialog & wizard (modal, koneksi, jadwal, lokasi, restore, ...)
+    app.js, ui.js         state, shell, delegasi event (ACTIONS / CHANGE_FN), komponen bersama
+    pages/                satu file per halaman; tiap file mendaftarkan aksinya sendiri
+    tour.js, lock-screen.js, boot.js (dimuat terakhir)
+test/                     uji otomatis (node:test) + ui/smoke.js (uji asap tampilan)
+assets/                   logo.svg, ikon, font Geist (OFL), brand/ (logo, banner, aset repository)
 ```
+
+Menambah aksi tombol: beri elemen `data-act="nama-aksi"` lalu daftarkan di file halamannya dengan `Object.assign(ACTIONS, { "nama-aksi"(el) { ... } })`. Menambah handler IPC: tambahkan fungsi di modul `src/main/ipc/` yang sesuai; nama otomatis tersedia sebagai `window.api.nama()`.
+
+## Pengujian
+
+```bash
+pnpm test
+```
+
+Uji unit & integrasi (ZIP/AES, verifikasi, restore, engine, cloud dengan API tiruan, password, normalisasi data) berjalan dengan Node bawaan Electron dan folder data sementara.
+
+```bash
+pnpm test:ui
+```
+
+Uji asap tampilan: membuka aplikasi sungguhan dengan data contoh, mengunjungi setiap halaman, dialog, wizard, tur, restore, dan layar kunci.

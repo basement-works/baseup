@@ -1,17 +1,19 @@
 {
   "name": "baseup",
-  "productName": "BaseUp",
-  "version": "1.2.3",
-  "description": "BaseUp by basement. - backup otomatis database & folder ke komputer, server (SMB/SFTP), atau cloud S3",
+  "productName": "Baseup",
+  "version": "1.7.1",
+  "description": "Baseup by basement. - backup otomatis database & folder ke komputer, server (SMB/SFTP), atau cloud S3",
   "main": "src/main.js",
   "author": "basement.",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
     "agent": "node src/agent.js",
-    "icons": "electron scripts/make-icon.js",
     "dist": "electron-builder --win",
-    "dist:dir": "electron-builder --win --dir"
+    "dist:dir": "electron-builder --win --dir",
+    "brand": "electron scripts/make-brand.js",
+    "test": "node scripts/test.js",
+    "test:ui": "node scripts/test.js --ui"
   },
   "dependencies": {
     "mysql2": "^3.11.0",
@@ -20,11 +22,12 @@
   },
   "devDependencies": {
     "electron": "^44.9.3",
-    "electron-builder": "^26.15.3"
+    "electron-builder": "^26.15.3",
+    "fontkit": "^2.0.4"
   },
   "build": {
     "appId": "com.basement.baseup",
-    "productName": "BaseUp",
+    "productName": "Baseup",
     "copyright": "© basement.",
     "directories": {
       "output": "release"
@@ -42,22 +45,23 @@
       "!**/node_modules/**/{README*,readme*,CHANGELOG*,HISTORY*,*.md,*.markdown,*.d.ts,*.d.mts,*.d.cts,*.map,*.ts.map}",
       "!**/node_modules/**/{test,tests,__tests__,docs,doc,example,examples,benchmark,benchmarks,.github}/**",
       "!**/node_modules/@types/**",
-      "!**/node_modules/cpu-features/**"
+      "!**/node_modules/cpu-features/**",
+      "!assets/brand/**"
     ],
     "win": {
       "target": [
         "nsis"
       ],
       "icon": "assets/icon.ico",
-      "artifactName": "BaseUp-Setup-${version}.${ext}"
+      "artifactName": "Baseup-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": true,
       "createDesktopShortcut": true,
-      "shortcutName": "BaseUp",
-      "uninstallDisplayName": "BaseUp by basement."
+      "shortcutName": "Baseup",
+      "uninstallDisplayName": "Baseup by basement."
     },
     "npmRebuild": false
   }

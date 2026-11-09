@@ -25,6 +25,7 @@ const P = {
   events: path.join(DATA_DIR, 'events.jsonl'),
   health: path.join(DATA_DIR, 'health.json'),
   key: path.join(DATA_DIR, 'secret.key'),
+  auth: path.join(DATA_DIR, 'auth.json'),
   lock: path.join(DATA_DIR, 'engine.lock'),
   queue: path.join(DATA_DIR, 'queue'),
   logs: path.join(DATA_DIR, 'logs'),
@@ -45,6 +46,7 @@ function readJson(file, fallback) {
 // Tulis atomik (tmp lalu rename) agar proses lain tidak membaca file setengah jadi.
 function writeJson(file, data) {
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
   for (let i = 0; i < 5; i++) {
     try {
@@ -105,7 +107,7 @@ function decrypt(value) {
 
 // ---------- Config ----------
 const DEFAULT_SETTINGS = {
-  defaultDestination: path.join(os.homedir(), 'Documents', 'BaseUp Backups'),
+  defaultDestination: path.join(os.homedir(), 'Documents', 'Baseup Backups'),
   notify: 'all', // all | failure | none
   healthIntervalMin: 10, // pemeriksaan koneksi & folder berkala (0 = mati)
   closeToTray: true,

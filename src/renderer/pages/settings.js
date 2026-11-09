@@ -1,0 +1,221 @@
+"use strict";
+// Halaman Pengaturan: layanan, keamanan, notifikasi, penyimpanan, tool, tampilan.
+/* global api, S, $, esc, I, render, refresh, toast, go, cfg, settings, ACTIONS, CHANGE_FN */
+
+// ====================================================================
+// Pengaturan
+// ====================================================================
+async function loadSettingsExtras() {
+  try {
+    S.tools = await api.detectTools();
+  } catch {}
+  try {
+    S.service = await api.serviceStatus();
+  } catch {}
+  render();
+}
+
+const opt = (key, t, s, on) => `<div class="opt"><div class="grow"><div class="t">${t}</div><div class="s">${s}</div></div><label class="sw"><input type="checkbox" data-act="set-toggle" data-key="${key}" ${on ? "checked" : ""}/><span></span></label></div>`;
+
+function pageSettings() {
+  const s = settings();
+  const lock = engineLock();
+  const svc = S.service;
+  const agentOn = lock && lock.mode === "agent";
+  const trayOn = lock && lock.mode === "desktop";
+  const tools = S.tools || {};
+  // Service dianggap terpasang bila task terdeteksi ATAU agent-nya sedang berjalan.
+  const svcInstalled = !!(svc && svc.installed) || !!agentOn;
+  const spin = `<span class="muted"><span class="spin" style="width:12px;height:12px;vertical-align:-2px"></span> Memeriksa…</span>`;
+  const svcBtns =
+    !svc && !agentOn
+      ? spin
+      : svc && !svc.supported
+        ? `<span class="muted">Hanya tersedia di Windows</span>`
+        : svcInstalled
+          ? `<div class="ig"><button class="btn sm" data-act="svc-restart">${I("refresh", "xs")}Restart</button><button class="btn sm danger" data-act="svc-uninstall">Copot service</button></div>`
+          : `<button class="btn sm pri" data-act="svc-install">${I("shield", "xs")}Pasang service</button>`;
+  const trayBtn = svcInstalled ? `<button class="btn sm" data-act="svc-uninstall">${I("layers", "xs")}Beralih ke mode tray</button>` : "";
+
+  return (
+    head("Pengaturan", "Atur cara Baseup berjalan, notifikasi, dan tampilan.") +
+    `<div class="card set"><div class="card-b">
+      <h3>Layanan latar belakang</h3>
+      <p class="d">Scheduler berjalan terpisah dari jendela, jadi menutup jendela tidak menghentikan backup. Hanya satu mode yang aktif pada satu waktu.</p>
+      <div class="modes">
+        <div class="mode ${trayOn ? "on" : ""}"><div class="h">${I("layers", "s")}Mode tray${trayOn ? `<span class="badge success">Aktif</span>` : ""}</div>
+          <p>Berjalan di system tray dan otomatis aktif saat login Windows. Cocok untuk PC/laptop.</p>${trayBtn}</div>
+        <div class="mode ${agentOn ? "on" : ""}"><div class="h">${I("shield", "s")}Service Windows${agentOn ? `<span class="badge success">Aktif</span>` : svcInstalled ? `<span class="badge warning">Tidak berjalan</span>` : ""}</div>
+          <p>Berjalan sejak komputer menyala, tanpa login, walau aplikasi ditutup. Cocok untuk server.</p>${svcBtns}</div>
+      </div>
+      ${agentOn ? `<div class="callout info" style="margin-bottom:12px">${I("info", "s")}<div class="grow">Service berjalan sebagai akun <b>SYSTEM</b>. Untuk menyimpan ke folder di server lain, gunakan <b>Lokasi simpan</b> tipe Network share dengan username & password server.</div></div>` : ""}
+      ${opt("startWithWindows", "Jalankan saat Windows login", "Baseup aktif di system tray setiap kali Anda masuk.", s.startWithWindows)}
+      ${opt("closeToTray", "Tombol × menyembunyikan ke tray", "Matikan jika ingin × benar-benar keluar (jadwal berhenti, kecuali service terpasang).", s.closeToTray)}
+      ${opt("catchUpMissed", "Jalankan backup yang terlewat", "Jika komputer mati saat jadwal tiba, backup dijalankan begitu Baseup aktif kembali.", s.catchUpMissed)}
+    </div></div>
+
+    <div class="card set"><div class="card-b">
+      <h3>Keamanan</h3>
+      <p class="d">Minta password setiap kali Baseup dibuka, termasuk saat dibuka lagi dari tray. Backup terjadwal tetap berjalan selama aplikasi terkunci.</p>
+      <div class="opt"><div class="grow"><div class="t">Password aplikasi</div><div class="s">${S.snap.passwordEnabled ? "Aktif. Aplikasi juga terkunci saat Windows dikunci." : "Belum aktif. Siapa pun yang memakai komputer ini bisa membuka Baseup."}</div></div>
+        ${
+          S.snap.passwordEnabled
+            ? `<div class="ig"><button class="btn sm" data-act="lock-now">${I("lock", "xs")}Kunci sekarang</button><button class="btn sm" data-act="pw-change">Ganti</button><button class="btn sm danger" data-act="pw-remove">Matikan</button></div>`
+            : `<button class="btn sm pri" data-act="pw-set">${I("lock", "xs")}Buat password</button>`
+        }</div>
+    </div></div>
+
+    <div class="card set"><div class="card-b">
+      <h3>Notifikasi</h3>
+      <p class="d">Notifikasi Windows saat backup selesai, gagal, atau saat koneksi/folder bermasalah.</p>
+      <div class="opt"><div class="grow"><div class="t">Tampilkan notifikasi</div><div class="s">Semua event tetap tercatat di ikon lonceng.</div></div>
+        <div class="seg">${[
+          ["all", "Semua"],
+          ["failure", "Hanya masalah"],
+          ["none", "Mati"],
+        ]
+          .map(([v, l]) => `<button class="${s.notify === v ? "on" : ""}" data-act="set-val" data-key="notify" data-v="${v}">${l}</button>`)
+          .join("")}</div></div>
+      <div class="opt"><div class="grow"><div class="t">Pemeriksaan koneksi & folder</div><div class="s">Cek berkala apakah database bisa dihubungi dan folder bisa diakses, lalu beri tahu bila bermasalah.</div></div>
+        <select class="input" style="width:150px" data-act="set-health">${[
+          [0, "Mati"],
+          [5, "Tiap 5 menit"],
+          [10, "Tiap 10 menit"],
+          [30, "Tiap 30 menit"],
+          [60, "Tiap 1 jam"],
+        ]
+          .map(([v, l]) => `<option value="${v}" ${Number(s.healthIntervalMin) === v ? "selected" : ""}>${l}</option>`)
+          .join("")}</select></div>
+    </div></div>
+
+    <div class="card set"><div class="card-b">
+      <h3>Penyimpanan default</h3>
+      <p class="d">Folder tujuan awal untuk jadwal baru.</p>
+      <div class="ig"><input class="input mono" value="${esc(s.defaultDestination)}" data-act="set-dest"/><button class="btn" data-act="pick-default-dest">Pilih…</button><button class="btn icon" title="Buka folder" data-act="open-path" data-path="${esc(s.defaultDestination)}">${I("ext", "s")}</button></div>
+    </div></div>
+
+    <div class="card set"><div class="card-b">
+      <h3>Tool eksternal <span class="muted" style="font-weight:400;font-size:12px">opsional</span></h3>
+      <p class="d">MySQL/MariaDB dan SQLite tidak butuh tool tambahan. <span class="mono">mysqldump</span> hanya dipakai bila dipilih di jadwal; PostgreSQL butuh <span class="mono">pg_dump</span>.</p>
+      ${toolField("mysqldumpPath", "mysqldump", s.mysqldumpPath, tools.mysqldump)}
+      ${toolField("pgDumpPath", "pg_dump", s.pgDumpPath, tools.pg_dump)}
+    </div></div>
+
+    <div class="card set"><div class="card-b">
+      <h3>Tampilan</h3>
+      <div class="opt"><div class="grow"><div class="t">Tema</div></div>
+        <div class="seg">${[
+          ["system", "Sistem"],
+          ["light", "Terang"],
+          ["dark", "Gelap"],
+        ]
+          .map(([v, l]) => `<button class="${(s.theme || "system") === v ? "on" : ""}" data-act="set-val" data-key="theme" data-v="${v}">${l}</button>`)
+          .join("")}</div></div>
+    </div></div>
+
+    <div class="card set"><div class="card-b">
+      <h3>Tentang</h3>
+      <div class="opt"><div class="grow"><div class="t">Baseup <span class="muted num">v${esc(S.snap.version)}</span></div><div class="s">Dibuat oleh <b>basement.</b> · Data aplikasi: <span class="mono sel">${esc(S.snap.dataDir)}</span></div></div>
+        <button class="btn sm" data-act="open-path" data-path="${esc(S.snap.dataDir)}">Buka folder data</button></div>
+      <div class="opt"><div class="grow"><div class="t">Tur pengenalan</div><div class="s">Penjelasan singkat fungsi setiap menu dan langkah pemakaiannya.</div></div>
+        <button class="btn sm" data-act="tour">${I("compass", "xs")}Mulai tur</button></div>
+      ${settings().checklistHidden ? `<div class="opt"><div class="grow"><div class="t">Checklist Mulai cepat</div><div class="s">Tampilkan lagi panduan langkah awal di Ringkasan.</div></div><button class="btn sm" data-act="qs-show">Tampilkan</button></div>` : ""}
+      <div class="opt"><div class="grow"><div class="t">Keluar sepenuhnya</div><div class="s">Menghentikan aplikasi & scheduler di aplikasi ini. Service Windows (bila terpasang) tetap berjalan.</div></div>
+        <button class="btn sm danger" data-act="quit-app">${I("power", "xs")}Keluar</button></div>
+    </div></div>`
+  );
+}
+
+function toolField(key, name, val, detected) {
+  return `<div class="field"><label class="mono">${name}</label>
+    <div class="ig"><input class="input mono" placeholder="${detected ? esc(detected) : "Deteksi otomatis"}" value="${esc(val)}" data-act="set-tool" data-key="${key}"/><button class="btn" data-act="tool-browse" data-key="${key}" data-name="${name}">Pilih…</button></div>
+    <div class="hint">${detected ? `<span style="color:var(--green)">●</span> Terdeteksi: <span class="mono">${esc(detected)}</span>` : S.tools ? `<span style="color:var(--amber)">●</span> Belum ditemukan di komputer ini.` : "Memeriksa…"}</div></div>`;
+}
+
+Object.assign(ACTIONS, {
+  "lock-now": () => api.lockNow(),
+  "pw-set": () => openPasswordModal("set"),
+  "pw-change": () => openPasswordModal("change"),
+  "pw-remove": () => openPasswordModal("remove"),
+  async "qs-show"() {
+    await api.saveSettings({ checklistHidden: false });
+    refresh();
+  },
+  async "set-val"(el) {
+    await api.saveSettings({ [el.dataset.key]: el.dataset.v });
+    refresh();
+  },
+  async "pick-default-dest"() {
+    const p = await api.pickFolder(settings().defaultDestination);
+    if (p) {
+      await api.saveSettings({ defaultDestination: p });
+      toast("Folder default disimpan");
+      refresh();
+    }
+  },
+  async "tool-browse"(el) {
+    const p = await api.pickFile({ title: `Pilih ${el.dataset.name}`, filters: [{ name: "Program", extensions: ["exe"] }] });
+    if (p) {
+      await api.saveSettings({ [el.dataset.key]: p });
+      loadSettingsExtras();
+    }
+  },
+  async "svc-install"() {
+    const ok = await confirmBox({
+      title: "Pasang Service Windows?",
+      message:
+        "Baseup didaftarkan sebagai layanan sistem (akun SYSTEM) yang berjalan sejak komputer menyala. Windows akan meminta izin Administrator.<br><br><span class='muted'>Akun SYSTEM tidak bisa membaca drive jaringan yang di-map (mis. Z:). Gunakan path UNC seperti \\\\server\\folder.</span>",
+      okText: "Pasang",
+    });
+    if (!ok) return;
+    toast("Menunggu izin Administrator…", "info");
+    const r = await api.installService();
+    toast(r.ok ? "Service terpasang & berjalan" : r.error, r.ok ? "ok" : "err");
+    loadSettingsExtras();
+  },
+  async "svc-uninstall"() {
+    if (
+      !(await confirmBox({
+        title: "Kembali ke mode tray?",
+        message: "Service Windows dicopot dan proses agent dihentikan. Jadwal langsung diambil alih oleh aplikasi ini di system tray. Windows akan meminta izin Administrator.",
+        okText: "Beralih ke tray",
+      }))
+    )
+      return;
+    toast("Menunggu izin Administrator…", "info");
+    const r = await api.uninstallService();
+    toast(r.ok ? "Sekarang berjalan dalam mode tray" : r.error, r.ok ? "ok" : "err");
+    await refresh();
+    loadSettingsExtras();
+  },
+  async "svc-restart"() {
+    const r = await api.restartService();
+    toast(r.ok ? "Service di-restart" : r.error, r.ok ? "ok" : "err");
+    loadSettingsExtras();
+  },
+  async "quit-app"() {
+    if (await confirmBox({ title: "Keluar dari Baseup?", message: "Scheduler di aplikasi ini berhenti. Tanpa Service Windows, backup terjadwal tidak berjalan sampai Baseup dibuka lagi.", okText: "Keluar", danger: true })) api.quit();
+  },
+});
+
+Object.assign(CHANGE_FN, {
+  async "set-toggle"(el) {
+    await api.saveSettings({ [el.dataset.key]: el.checked });
+    toast("Pengaturan disimpan");
+    refresh();
+  },
+  async "set-health"(el) {
+    await api.saveSettings({ healthIntervalMin: Number(el.value) });
+    toast("Pengaturan disimpan");
+    refresh();
+  },
+  async "set-dest"(el) {
+    await api.saveSettings({ defaultDestination: el.value.trim() });
+    toast("Folder default disimpan");
+    refresh();
+  },
+  async "set-tool"(el) {
+    await api.saveSettings({ [el.dataset.key]: el.value.trim() });
+    loadSettingsExtras();
+  },
+});

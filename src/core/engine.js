@@ -10,9 +10,14 @@ const schedule = require("./schedule");
 const { checkAll } = require("./health");
 const { runDatabaseJob, drivers, resolveConnection } = require("./runners/database");
 const { runFilesJob } = require("./runners/files");
+const { healthEvent, missedEvent, runEvents } = require("./messages");
 
 const LOCK_STALE_MS = 25000;
 const MAX_PARALLEL = 3;
+const MISSED_GRACE_MS = 2 * 60e3; // jadwal dianggap terlewat bila lewat lebih dari ini
+// Default untuk jadwal lama yang belum punya pengaturan retry.
+const DEFAULT_RETRY = { count: 2, delayMin: 5 };
+const retryOf = (job) => ({ ...DEFAULT_RETRY, ...(job.retry || {}) });
 
 function pidAlive(pid) {
   if (!pid) return false;
@@ -22,13 +27,6 @@ function pidAlive(pid) {
   } catch (e) {
     return e.code === "EPERM";
   }
-}
-
-function fmtBytes(n) {
-  if (!n) return "0 B";
-  const u = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
-  return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`;
 }
 
 class BackupEngine {
@@ -186,6 +184,7 @@ class BackupEngine {
     this.owner = true;
     this.cfgMtime = -1;
     this.state = store.readJson(store.P.state, {});
+    this.missedChecked = false; // diperiksa sekali setelah konfigurasi dimuat
     store.log(`Engine (${this.mode}) menjadi pemilik scheduler`);
     return true;
   }
@@ -264,8 +263,27 @@ class BackupEngine {
     }
   }
 
+  // Jadwal yang waktunya lewat saat tidak ada scheduler aktif (komputer mati,
+  // aplikasi ditutup). Dicatat sebagai peringatan sekali per kejadian.
+  reportMissed() {
+    const now = Date.now();
+    const catchUp = !!this.cfg.settings.catchUpMissed;
+    for (const job of this.cfg.jobs) {
+      const st = this.state[job.id];
+      if (!job.enabled || !st || !st.nextRunAt) continue;
+      const due = new Date(st.nextRunAt).getTime();
+      if (now - due < MISSED_GRACE_MS || st.missedReported === st.nextRunAt) continue;
+      st.missedReported = st.nextRunAt;
+      store.appendEvent(missedEvent(job, new Date(due), catchUp));
+    }
+  }
+
   syncState() {
     const now = new Date();
+    if (!this.missedChecked) {
+      this.missedChecked = true;
+      this.reportMissed();
+    }
     const ids = new Set(this.cfg.jobs.map((j) => j.id));
     let changed = false;
     for (const id of Object.keys(this.state))
@@ -311,7 +329,14 @@ class BackupEngine {
     const now = new Date();
     for (const job of this.cfg.jobs) {
       const st = this.state[job.id];
-      if (!job.enabled || !st || !st.nextRunAt) continue;
+      if (!job.enabled || !st) continue;
+      if (st.retryAt && new Date(st.retryAt) <= now) {
+        const attempt = st.retryAttempt || 1;
+        delete st.retryAt;
+        this.saveState();
+        this.schedule(job.id, "retry", attempt);
+      }
+      if (!st.nextRunAt) continue;
       if (new Date(st.nextRunAt) <= now) {
         const n = schedule.nextRun(job.schedule, now);
         st.nextRunAt = n ? n.toISOString() : null;
@@ -330,10 +355,10 @@ class BackupEngine {
     }
   }
 
-  schedule(jobId, trigger) {
+  schedule(jobId, trigger, attempt = 0) {
     if (this.running.has(jobId) || this.pending.some((p) => p.jobId === jobId))
       return;
-    this.pending.push({ jobId, trigger, queuedAt: new Date().toISOString() });
+    this.pending.push({ jobId, trigger, attempt, queuedAt: new Date().toISOString() });
     this.drain();
   }
 
@@ -342,7 +367,7 @@ class BackupEngine {
       const next = this.pending.shift();
       const job = this.cfg && this.cfg.jobs.find((j) => j.id === next.jobId);
       if (!job) continue;
-      this.runJob(job, next.trigger).catch((e) => store.log("runJob fatal", e));
+      this.runJob(job, next.trigger, next.attempt).catch((e) => store.log("runJob fatal", e));
     }
   }
 
@@ -372,20 +397,16 @@ class BackupEngine {
     try {
       const prev = store.readJson(store.P.health, { items: {} }).items || {};
       const now = new Date().toISOString();
-      const res = await checkAll(this.cfg);
+      const res = await checkAll(this.cfg, this.state);
       const items = {};
       for (const [key, r] of Object.entries(res)) {
         const p = prev[key];
         const changed = !p || p.ok !== r.ok;
         items[key] = { ...r, checkedAt: now, since: changed ? now : p.since };
         // Notifikasi hanya saat status berubah (bukan setiap pemeriksaan).
-        if (p && p.ok && !r.ok) {
-          store.appendEvent({ level: "error", kind: r.kind, ref: r.ref, title: this.healthTitle(r, false), body: r.error });
-        } else if (!p && !r.ok) {
-          store.appendEvent({ level: "error", kind: r.kind, ref: r.ref, title: this.healthTitle(r, false), body: r.error });
-        } else if (p && !p.ok && r.ok) {
-          store.appendEvent({ level: "success", kind: r.kind, ref: r.ref, title: this.healthTitle(r, true), body: "Sudah bisa diakses kembali." });
-        }
+        const wasOk = !p || p.ok;
+        if (wasOk && !r.ok) store.appendEvent(healthEvent(r, false, r.error));
+        else if (p && !p.ok && r.ok) store.appendEvent(healthEvent(r, true, "Sudah bisa diakses kembali."));
       }
       store.writeJson(store.P.health, { checkedAt: now, items });
     } catch (e) {
@@ -395,13 +416,8 @@ class BackupEngine {
     }
   }
 
-  healthTitle(r, ok) {
-    const what = { connection: `Koneksi "${r.label}"`, source: `Folder sumber "${r.label}"`, destination: `Folder tujuan "${r.label}"` }[r.kind] || r.label;
-    return ok ? `${what} pulih` : `${what} bermasalah`;
-  }
-
   // ---------- Eksekusi ----------
-  async runJob(job, trigger) {
+  async runJob(job, trigger, attempt = 0) {
     const cfg = this.cfg;
     const ctrl = new AbortController();
     const runId = store.uid("run_");
@@ -417,6 +433,7 @@ class BackupEngine {
       jobName: job.name,
       kind,
       trigger,
+      attempt,
       startedAt: startedAt.toISOString(),
       finishedAt: null,
       status: "running",
@@ -463,16 +480,31 @@ class BackupEngine {
 
     entry.finishedAt = new Date().toISOString();
     entry.durationMs = Date.now() - startedAt.getTime();
+
+    // Retry otomatis untuk backup gagal / sebagian gagal (bukan yang dibatalkan).
+    const st = this.state[job.id] || (this.state[job.id] = {});
+    const retry = retryOf(job);
+    const bad = entry.status === "failed" || entry.status === "partial";
+    if (bad && attempt < Number(retry.count) && job.enabled) {
+      const at = new Date(Date.now() + Math.max(1, Number(retry.delayMin) || 1) * 60e3);
+      st.retryAt = at.toISOString();
+      st.retryAttempt = attempt + 1;
+      entry.retryAt = st.retryAt;
+      entry.retryOf = Number(retry.count);
+    } else {
+      delete st.retryAt;
+      delete st.retryAttempt;
+    }
     store.appendHistory(entry);
     store.trimHistory();
-    this.recordEvent(job, entry);
+    for (const ev of runEvents(job, entry)) store.appendEvent(ev);
     this.healthFromRun(job, entry);
 
-    const st = this.state[job.id] || (this.state[job.id] = {});
     st.lastRunAt = entry.finishedAt;
     st.lastStatus = entry.status;
     st.lastError = entry.error;
     if (entry.status === "success") st.lastSuccessAt = entry.finishedAt;
+    if (entry.totalBytes) st.lastSize = entry.totalBytes;
     this.saveState();
 
     this.running.delete(job.id);
@@ -494,6 +526,7 @@ class BackupEngine {
       h.items = h.items || {};
       const now = new Date().toISOString();
       const keys = [`dest:${job.id}`];
+      if (e.status === "success") keys.push(`stale:${job.id}`);
       if (job.kind === "files") {
         if (e.status === "success") keys.push(`src:${job.id}`);
       } else keys.push(`conn:${job.connectionId}`);
@@ -506,7 +539,7 @@ class BackupEngine {
         const it = h.items[k];
         if (it && !it.ok) {
           h.items[k] = { ...it, ok: true, error: null, checkedAt: now, since: now };
-          store.appendEvent({ level: "success", kind: it.kind, ref: it.ref, title: this.healthTitle(it, true), body: `Terbukti dari backup "${job.name}" yang berhasil.` });
+          store.appendEvent(healthEvent(it, true, `Terbukti dari backup "${job.name}" yang berhasil.`));
           changed = true;
         } else if (it) {
           h.items[k] = { ...it, checkedAt: now };
@@ -516,23 +549,6 @@ class BackupEngine {
       if (changed) store.writeJson(store.P.health, h);
     } catch (err) {
       store.log("healthFromRun", err);
-    }
-  }
-
-  recordEvent(job, e) {
-    const n = e.files.length;
-    const failed = e.files.filter((f) => !f.ok);
-    const what = e.kind === "files" ? "item" : "database";
-    const base = { kind: "job", ref: job.id, runId: e.id };
-    if (e.status === "success") {
-      const warn = e.warnCount ? ` · ${e.warnCount} file dilewati` : "";
-      store.appendEvent({ ...base, level: e.warnCount ? "warning" : "success", title: `Backup berhasil: ${job.name}`, body: `${n} ${what} · ${fmtBytes(e.totalBytes)}${warn}` });
-    } else if (e.status === "partial") {
-      store.appendEvent({ ...base, level: "warning", title: `Backup sebagian gagal: ${job.name}`, body: `${failed.length} dari ${n} ${what} gagal — ${failed[0].name || failed[0].db}: ${failed[0].error}` });
-    } else if (e.status === "cancelled") {
-      store.appendEvent({ ...base, level: "info", title: `Backup dibatalkan: ${job.name}`, body: "Proses dihentikan." });
-    } else {
-      store.appendEvent({ ...base, level: "error", title: `Backup gagal: ${job.name}`, body: e.error || "Lihat riwayat untuk detail." });
     }
   }
 }

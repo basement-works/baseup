@@ -6,7 +6,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'"
     />
-    <title>BaseUp</title>
+    <title>Baseup</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -14,7 +14,7 @@
       <aside class="sidebar">
         <div class="brand drag">
           <img src="../../assets/logo.svg" alt="" />
-          <div class="bn"><b>BaseUp</b><span>by basement.</span></div>
+          <div class="bn"><b>Baseup</b><span>by basement.</span></div>
         </div>
         <nav class="nav" id="nav"></nav>
         <div class="side-foot" id="side-foot"></div>
@@ -27,10 +27,45 @@
     <div id="modal-root"></div>
     <div id="pop-root"></div>
     <div class="toasts" id="toasts"></div>
+    <div class="lock" id="lock" hidden>
+      <div class="lock-bar drag"></div>
+      <form class="lock-card" id="lock-form" autocomplete="off">
+        <img src="../../assets/logo.svg" alt="" />
+        <h1>Baseup terkunci</h1>
+        <p>Masukkan password untuk membuka aplikasi. Backup terjadwal tetap berjalan.</p>
+        <input class="input" id="lock-pw" type="password" placeholder="Password" aria-label="Password" />
+        <div class="lock-err" id="lock-err" role="alert"></div>
+        <button class="btn pri" id="lock-go" type="submit">Buka</button>
+      </form>
+    </div>
     <script src="../core/schedule.js"></script>
     <script src="lib.js"></script>
-    <script src="forms.js"></script>
     <script src="targets.js"></script>
+    <!-- dialog & wizard -->
+    <script src="forms/modal.js"></script>
+    <script src="forms/password-modal.js"></script>
+    <script src="forms/connection-modal.js"></script>
+    <script src="forms/schedule-editor.js"></script>
+    <script src="forms/wizard.js"></script>
+    <script src="forms/db-wizard.js"></script>
+    <script src="forms/files-wizard.js"></script>
+    <script src="forms/folder-browser.js"></script>
+    <script src="forms/target-modal.js"></script>
+    <script src="forms/server-setup.js"></script>
+    <script src="forms/restore-modal.js"></script>
+    <!-- inti: state, shell, delegasi event (ACTIONS / CHANGE_FN) -->
     <script src="app.js"></script>
+    <script src="ui.js"></script>
+    <!-- halaman: masing-masing mendaftarkan aksinya sendiri -->
+    <script src="pages/overview.js"></script>
+    <script src="pages/jobs.js"></script>
+    <script src="pages/connections.js"></script>
+    <script src="pages/targets.js"></script>
+    <script src="pages/history.js"></script>
+    <script src="pages/settings.js"></script>
+    <script src="tour.js"></script>
+    <script src="lock-screen.js"></script>
+    <!-- harus terakhir -->
+    <script src="boot.js"></script>
   </body>
 </html>
