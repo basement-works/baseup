@@ -76,8 +76,8 @@ Menerbitkan versi baru (umpan pembaruan = server statis):
 1. Naikkan `version` di `package.json`, lalu `pnpm dist`.
 2. Upload **tiga** file dari `release/` ke folder publik server pembaruan:
    - `latest.yml` (metadata versi yang dibaca electron-updater)
-   - `Baseup-Setup-<versi>.exe`
-   - `Baseup-Setup-<versi>.exe.blockmap` (unduhan delta — hanya bagian yang berubah)
+   - `Baseup-<versi>.exe`
+   - `Baseup-<versi>.exe.blockmap` (unduhan delta — hanya bagian yang berubah)
 3. Selesai — tombol "Periksa pembaruan" pada aplikasi terpasang akan menemukan versi baru.
 
 URL server diatur di `package.json` → `build.publish` (`provider: "generic"`), lalu ditulis electron-builder ke `resources/app-update.yml` saat build. Ganti `https://updates.example.com/baseup` dengan URL asli sebelum rilis pertama.
