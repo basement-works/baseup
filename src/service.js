@@ -124,4 +124,12 @@ Start-ScheduledTask -TaskPath ${q(TASK_PATH)} -TaskName ${q(TASK_NAME)}
   return runElevated(body);
 }
 
-module.exports = { status, install, uninstall, restart };
+// Jalankan kembali task service yang berhenti (dipakai setelah pembaruan aplikasi,
+// saat agent sengaja dijeda lewat flag update-pending agar file tidak terkunci).
+async function resume() {
+  if (process.platform !== "win32") return { ok: false, error: "Hanya didukung di Windows." };
+  const body = `Start-ScheduledTask -TaskPath ${q(TASK_PATH)} -TaskName ${q(TASK_NAME)}`;
+  return runElevated(body);
+}
+
+module.exports = { status, install, uninstall, restart, resume };

@@ -3,7 +3,7 @@
 // IPC dengan nama yang sama; daftar nama diambil dari proses utama (src/main/ipc).
 const { contextBridge, ipcRenderer } = require("electron");
 
-const EVENTS = ["history-updated", "events-updated", "open-event", "lock-changed", "restore-progress"];
+const EVENTS = ["history-updated", "events-updated", "open-event", "lock-changed", "restore-progress", "update-progress"];
 
 const call = async (name, arg) => {
   const r = await ipcRenderer.invoke(name, arg);

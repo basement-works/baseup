@@ -27,6 +27,7 @@ const { createTray, updateTrayMenu } = require("./main/tray");
 const { notify, watchEvents } = require("./main/notifications");
 const { applyLoginItem } = require("./main/autostart");
 const { registerIpc } = require("./main/ipc");
+const service = require("./service");
 const lock = require("./main/lock");
 
 const TRAY_REFRESH_MS = 5000;
@@ -61,6 +62,32 @@ app.on("will-quit", () => {
   if (state.engine) state.engine.release();
 });
 
+// Setelah pembaruan aplikasi: service sengaja dijeda saat instalasi (flag
+// update-pending, ditulis src/main/updater.js). Versi baru yang sedang berjalan
+// ini mengaktifkan kembali tasknya — satu prompt izin Administrator, sama
+// seperti restart manual dari Pengaturan. Sementara itu backup tetap berjalan
+// dari aplikasi desktop (engine mengambil alih lock sampai agent siap).
+async function resumeServiceAfterUpdate() {
+  if (!store.readJson(store.P.updatePending, null)) return;
+  try {
+    fs.unlinkSync(store.P.updatePending);
+  } catch {}
+  let installed = true;
+  try {
+    const st = await service.status();
+    installed = !!(st && st.installed);
+  } catch {}
+  if (!installed) return;
+  store.log(`Menjalankan ulang service setelah pembaruan ke v${app.getVersion()}`);
+  try {
+    const r = await service.resume();
+    if (!r || !r.ok) throw new Error((r && r.error) || "Gagal menjalankan task service.");
+  } catch (e) {
+    store.log("Gagal menjalankan service setelah pembaruan", e);
+    notify("Service belum aktif lagi", "Backup sementara berjalan dari aplikasi desktop. Jalankan ulang lewat Pengaturan → Layanan latar belakang → Restart.");
+  }
+}
+
 app.whenReady().then(() => {
   store.ensureDirs();
   const cfg = store.loadConfig();
@@ -71,6 +98,7 @@ app.whenReady().then(() => {
 
   state.engine = new BackupEngine({ mode: "desktop" });
   state.engine.start();
+  resumeServiceAfterUpdate();
   createTray();
   createWindow({
     startHidden: process.argv.includes("--hidden"),

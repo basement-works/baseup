@@ -67,6 +67,23 @@ Membuat ulang logo, ikon, dan seluruh brand kit (lihat [assets/brand](assets/bra
 pnpm brand
 ```
 
+## Pembaruan aplikasi (in-app update)
+
+Halaman **Pengaturan → Tentang → Pembaruan aplikasi** memeriksa versi baru, mengunduh, lalu memasangnya (installer berjalan senyap, aplikasi terbuka kembali otomatis). Pemeriksaan sepenuhnya manual — tidak ada unduhan atau pemasangan otomatis di balik layar.
+
+Menerbitkan versi baru (umpan pembaruan = server statis):
+
+1. Naikkan `version` di `package.json`, lalu `pnpm dist`.
+2. Upload **tiga** file dari `release/` ke folder publik server pembaruan:
+   - `latest.yml` (metadata versi yang dibaca electron-updater)
+   - `Baseup-Setup-<versi>.exe`
+   - `Baseup-Setup-<versi>.exe.blockmap` (unduhan delta — hanya bagian yang berubah)
+3. Selesai — tombol "Periksa pembaruan" pada aplikasi terpasang akan menemukan versi baru.
+
+URL server diatur di `package.json` → `build.publish` (`provider: "generic"`), lalu ditulis electron-builder ke `resources/app-update.yml` saat build. Ganti `https://updates.example.com/baseup` dengan URL asli sebelum rilis pertama.
+
+> Saat memasang pembaruan, Service Windows otomatis dijeda agar file di Program Files tidak terkunci, lalu dijalankan lagi oleh versi baru (muncul satu prompt Administrator). Bila installer tidak bertanda tangan, antivirus bisa mengganggu proses ini — lihat catatan code signing di [Pengujian](#pengujian).
+
 ## Backup tetap berjalan saat aplikasi ditutup
 
 Scheduler terpisah dari jendela. Atur di **Pengaturan → Layanan latar belakang**:

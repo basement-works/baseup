@@ -27,6 +27,7 @@ const P = {
   key: path.join(DATA_DIR, 'secret.key'),
   auth: path.join(DATA_DIR, 'auth.json'),
   lock: path.join(DATA_DIR, 'engine.lock'),
+  updatePending: path.join(DATA_DIR, 'update-pending.json'),
   queue: path.join(DATA_DIR, 'queue'),
   logs: path.join(DATA_DIR, 'logs'),
 };
