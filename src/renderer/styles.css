@@ -683,3 +683,37 @@ pre.script { margin: 0; max-height: 240px; overflow: auto; padding: 12px 14px; b
 .rs-prog .bar.ind span { position: absolute; animation: ind 1.2s ease-in-out infinite; }
 .rs-sub { margin-top: 8px; font-size: 12px; }
 .rs-prog .sep, .rs-sub .sep { margin: 0 6px; }
+
+/* ===================== Update aplikasi ===================== */
+.upd-pill {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 6px; padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--border)); border-radius: var(--radius-sm);
+  background: var(--brand-soft); color: var(--fg); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.upd-pill:hover { border-color: var(--brand); }
+.upd-pill svg { color: var(--brand); flex: none; }
+.upd-pill b { color: var(--brand); font-weight: 600; }
+.upd-row { align-items: center; }
+.upd-logo { width: 36px; height: 36px; flex: none; }
+.upd-logo img { width: 100%; height: 100%; display: block; }
+.upd-logo.lg { width: 56px; height: 56px; }
+.upd-ok, .upd-new, .upd-err { display: inline-flex; align-items: center; gap: 5px; }
+.upd-ok { color: var(--green); }
+.upd-new { color: var(--brand); font-weight: 500; }
+.upd-err { color: var(--red); }
+.upd-spin { width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; }
+.upd-body { padding-top: 0; }
+.upd-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.upd-hero h2 { margin: 2px 0 3px; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.upd-k { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--brand); }
+.upd-meta { font-size: 12.5px; }
+.upd-meta .sep { margin: 0 6px; }
+.upd-notes { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); padding: 12px 14px; max-height: 220px; overflow: auto; margin-bottom: 14px; }
+.upd-notes .lbl { margin-bottom: 6px; }
+.upd-notes p { margin: 4px 0; color: var(--fg-2); font-size: 13px; line-height: 1.5; }
+.upd-h { font-weight: 600; font-size: 13px; margin: 10px 0 4px; }
+.upd-li { position: relative; padding-left: 16px; margin: 4px 0; font-size: 13px; line-height: 1.5; color: var(--fg-2); }
+.upd-li::before { content: ""; position: absolute; left: 4px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--brand); }
+.upd-note { margin-top: 12px; }
+.upd-src { margin-top: 12px; }

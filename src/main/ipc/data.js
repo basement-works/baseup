@@ -1,11 +1,11 @@
 "use strict";
 // Data untuk tampilan: snapshot status, riwayat, event, pemeriksaan kesehatan.
 const os = require("os");
-const { app } = require("electron");
 const store = require("../../core/store");
 const auth = require("../../core/auth");
 const { state } = require("../state");
 const { publicConfig } = require("../sanitize");
+const pkg = require("../../../package.json");
 
 module.exports = {
   snapshot() {
@@ -18,7 +18,7 @@ module.exports = {
       passwordEnabled: auth.isEnabled(),
       isOwner: state.engine.isOwner(),
       dataDir: store.DATA_DIR,
-      version: app.getVersion(),
+      version: pkg.version,
       platform: process.platform,
       hostname: os.hostname(),
     };

@@ -23,7 +23,24 @@ const web = path.join(DIR, "web");
 fs.mkdirSync(web);
 fs.writeFileSync(path.join(web, "index.php"), "<?php echo 1;");
 const cfg = store.loadConfig();
-Object.assign(cfg.settings, { tourDone: true, defaultDestination: path.join(DIR, "out"), healthIntervalMin: 0 });
+// sumber update palsu: folder berisi latest.yml versi 99.0.0 + "installer"
+const feed = path.join(DIR, "update-feed");
+fs.mkdirSync(feed);
+const fakeInstaller = Buffer.from("installer palsu untuk uji ".repeat(4000));
+fs.writeFileSync(path.join(feed, "Baseup-99.0.0.exe"), fakeInstaller);
+const sha = require("crypto").createHash("sha512").update(fakeInstaller).digest("base64");
+fs.writeFileSync(path.join(feed, "latest.yml"), `version: 99.0.0
+files:
+  - url: Baseup-99.0.0.exe
+    sha512: ${sha}
+    size: ${fakeInstaller.length}
+path: Baseup-99.0.0.exe
+sha512: ${sha}
+releaseDate: '2026-11-12T00:00:00.000Z'
+releaseNotes: |
+  - Uji catatan rilis
+`);
+Object.assign(cfg.settings, { tourDone: true, defaultDestination: path.join(DIR, "out"), healthIntervalMin: 0, autoUpdateCheck: false, updateSource: feed });
 cfg.connections = [{ id: "c1", type: "sqlite", name: "Toko", path: dbf }];
 cfg.jobs = [
   { id: "j1", kind: "database", name: "Toko harian", enabled: false, connectionId: "c1", databases: { mode: "all" }, schedule: { type: "daily", times: ["02:00"] }, destination: path.join(DIR, "out"), options: {}, retention: { mode: "none" }, encryption: { enabled: true, password: store.encrypt("kunci-toko-123") } },
@@ -121,6 +138,18 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 9; i++) await click(`[data-tour="next"]`); // sambutan + 8 menu
     await click(`[data-tour="end"]`); // kartu penutup ditutup manual
     await until(`!document.querySelector(".tour")`);
+  });
+
+  await step("update: periksa, unduh terverifikasi, pil sidebar, pasang dinonaktifkan di development", async () => {
+    await js(`go("settings")`);
+    await click(`[data-act="update-check"]`);
+    await until(`S.update && S.update.phase === "available" && !!document.querySelector('[data-act="upd-download"]')`);
+    if (!(await js(`document.querySelector(".upd-notes").textContent.includes("Uji catatan rilis")`))) throw new Error("catatan rilis tidak tampil");
+    if (!(await js(`!!document.querySelector(".upd-pill")`))) throw new Error("pil update tidak tampil");
+    await click(`[data-act="upd-download"]`);
+    await until(`S.update.phase === "ready"`);
+    if (!(await js(`document.querySelector('[data-act="upd-install"]').disabled`))) throw new Error("tombol pasang harus nonaktif di mode development");
+    await closeModals();
   });
 
   await step("password: buat, terkunci saat disembunyikan, buka, matikan", async () => {

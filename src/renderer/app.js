@@ -194,6 +194,15 @@ function navHtml() {
   }).join("");
 }
 
+// Pil di atas status scheduler saat ada versi baru (dibuka -> dialog update).
+function updatePill() {
+  const u = S.update;
+  if (!u || !["available", "downloading", "ready"].includes(u.phase)) return "";
+  const pct = u.phase === "downloading" && u.progress && u.progress.total ? ` · ${Math.round((u.progress.got / u.progress.total) * 100)}%` : "";
+  const label = u.phase === "ready" ? "Siap dipasang" : u.phase === "downloading" ? `Mengunduh${pct}` : "Update tersedia";
+  return `<button class="upd-pill" data-act="update-open" title="Lihat update Baseup">${I(u.phase === "ready" ? "sparkle" : "download", "xs")}<span class="grow">${label}</span><b class="num">v${esc(u.info.version)}</b></button>`;
+}
+
 function footHtml() {
   const lock = engineLock();
   const running = Object.keys((S.snap.status && S.snap.status.running) || {}).length;
@@ -206,6 +215,7 @@ function footHtml() {
     s = lock.mode === "agent" ? "Service Windows" : S.snap.isOwner ? "Aplikasi · system tray" : "Proses lain";
   }
   return `
+    ${updatePill()}
     <div class="engine" data-act="nav" data-id="settings" title="Status scheduler"><span class="dot ${dot}"></span><div class="grow"><div class="t">${t}</div><div class="s">${s}</div></div></div>
     <div class="nav" style="padding:0;overflow:visible"><button class="${S.page === "settings" ? "on" : ""}" data-act="nav" data-id="settings">${I("settings")}<span>Pengaturan</span></button></div>`;
 }

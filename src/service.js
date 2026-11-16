@@ -8,7 +8,7 @@ const path = require("path");
 const { execFile } = require("child_process");
 const store = require("./core/store");
 
-const TASK_PATH = "\\BaseUp\\";
+const TASK_PATH = "\\Baseup\\";
 const TASK_NAME = "BackupAgent";
 const TASK_FULL = `${TASK_PATH}${TASK_NAME}`;
 
@@ -21,10 +21,24 @@ function agentCommand(app) {
 
 function run(file, args) {
   return new Promise((resolve) => {
-    execFile(file, args, { windowsHide: true }, (err, stdout, stderr) => resolve({ ok: !err, stdout: String(stdout).trim(), stderr: String(stderr).trim() }));
+    execFile(file, args, { windowsHide: true }, (err, stdout, stderr) =>
+      resolve({
+        ok: !err,
+        stdout: String(stdout).trim(),
+        stderr: String(stderr).trim(),
+      }),
+    );
   });
 }
-const ps = (script) => run("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script]);
+const ps = (script) =>
+  run("powershell.exe", [
+    "-NoProfile",
+    "-NonInteractive",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-Command",
+    script,
+  ]);
 
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
@@ -33,8 +47,14 @@ async function runElevated(body) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "baseup-"));
   const script = path.join(dir, "task.ps1");
   const result = path.join(dir, "result.txt");
-  fs.writeFileSync(script, `$ErrorActionPreference = 'Stop'\ntry {\n${body}\nSet-Content -Path ${q(result)} -Value 'OK'\n} catch {\nSet-Content -Path ${q(result)} -Value ('ERR: ' + $_.Exception.Message)\n}\n`, "utf8");
-  const r = await ps(`try { Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',${q(script)} ; 'started' } catch { 'cancelled' }`);
+  fs.writeFileSync(
+    script,
+    `$ErrorActionPreference = 'Stop'\ntry {\n${body}\nSet-Content -Path ${q(result)} -Value 'OK'\n} catch {\nSet-Content -Path ${q(result)} -Value ('ERR: ' + $_.Exception.Message)\n}\n`,
+    "utf8",
+  );
+  const r = await ps(
+    `try { Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',${q(script)} ; 'started' } catch { 'cancelled' }`,
+  );
   let out = "";
   try {
     out = fs.readFileSync(result, "utf8").trim();
@@ -42,25 +62,48 @@ async function runElevated(body) {
   try {
     fs.rmSync(dir, { recursive: true, force: true });
   } catch {}
-  if (r.stdout.includes("cancelled")) return { ok: false, error: "Dibatalkan oleh pengguna (UAC)." };
+  if (r.stdout.includes("cancelled"))
+    return { ok: false, error: "Dibatalkan oleh pengguna (UAC)." };
   if (out === "OK") return { ok: true };
-  return { ok: false, error: out.replace(/^ERR:\s*/, "") || r.stderr || "Gagal menjalankan perintah administrator." };
+  return {
+    ok: false,
+    error:
+      out.replace(/^ERR:\s*/, "") ||
+      r.stderr ||
+      "Gagal menjalankan perintah administrator.",
+  };
 }
 
 function agentLockAlive() {
   const lock = store.readJson(store.P.lock, null);
-  return !!(lock && lock.mode === "agent" && Date.now() - (lock.at || 0) < 25000);
+  return !!(
+    lock &&
+    lock.mode === "agent" &&
+    Date.now() - (lock.at || 0) < 25000
+  );
 }
 
 // Status berlapis: task milik SYSTEM kadang tidak terlihat oleh user biasa,
 // jadi selain Task Scheduler juga dipakai schtasks dan lock engine.
 async function status() {
-  if (process.platform !== "win32") return { supported: false, installed: false };
-  const r = await ps(`$t = Get-ScheduledTask -TaskPath ${q(TASK_PATH)} -TaskName ${q(TASK_NAME)} -ErrorAction SilentlyContinue; if ($t) { $t.State.ToString() } else { 'NONE' }`);
+  if (process.platform !== "win32")
+    return { supported: false, installed: false };
+  const r = await ps(
+    `$t = Get-ScheduledTask -TaskPath ${q(TASK_PATH)} -TaskName ${q(TASK_NAME)} -ErrorAction SilentlyContinue; if ($t) { $t.State.ToString() } else { 'NONE' }`,
+  );
   let state = r.stdout || "NONE";
   if (state === "NONE") {
-    const s = await run("schtasks.exe", ["/Query", "/TN", TASK_FULL, "/FO", "CSV", "/NH"]);
-    if (s.ok && s.stdout) state = (s.stdout.split(",").pop() || "Ready").replace(/"/g, "") || "Ready";
+    const s = await run("schtasks.exe", [
+      "/Query",
+      "/TN",
+      TASK_FULL,
+      "/FO",
+      "CSV",
+      "/NH",
+    ]);
+    if (s.ok && s.stdout)
+      state =
+        (s.stdout.split(",").pop() || "Ready").replace(/"/g, "") || "Ready";
   }
   const running = agentLockAlive();
   if (state === "NONE" && running) state = "Running";
@@ -68,7 +111,8 @@ async function status() {
 }
 
 async function install(app) {
-  if (process.platform !== "win32") return { ok: false, error: "Hanya didukung di Windows." };
+  if (process.platform !== "win32")
+    return { ok: false, error: "Hanya didukung di Windows." };
   const { exe, args } = agentCommand(app);
   const argStr = args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ");
   store.ensureDirs();
@@ -94,7 +138,8 @@ Start-ScheduledTask -TaskPath ${q(TASK_PATH)} -TaskName ${q(TASK_NAME)}
 // Copot service dan hentikan proses agent yang mungkin masih berjalan,
 // sehingga aplikasi bisa langsung kembali ke mode tray.
 async function uninstall(app) {
-  if (process.platform !== "win32") return { ok: false, error: "Hanya didukung di Windows." };
+  if (process.platform !== "win32")
+    return { ok: false, error: "Hanya didukung di Windows." };
   const exe = process.execPath;
   const body = `
 Stop-ScheduledTask -TaskPath ${q(TASK_PATH)} -TaskName ${q(TASK_NAME)} -ErrorAction SilentlyContinue

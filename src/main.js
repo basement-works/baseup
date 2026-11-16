@@ -27,6 +27,7 @@ const { createTray, updateTrayMenu } = require("./main/tray");
 const { notify, watchEvents } = require("./main/notifications");
 const { applyLoginItem } = require("./main/autostart");
 const { registerIpc } = require("./main/ipc");
+const updater = require("./main/updater");
 const lock = require("./main/lock");
 
 const TRAY_REFRESH_MS = 5000;
@@ -80,4 +81,5 @@ app.whenReady().then(() => {
   watchEvents();
   setInterval(updateTrayMenu, TRAY_REFRESH_MS);
   powerMonitor.on("lock-screen", lock.lock);
+  updater.init();
 });

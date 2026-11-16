@@ -1,9 +1,10 @@
 {
-  "name": "baseup",
+  "name": "Baseup",
   "productName": "Baseup",
-  "version": "1.7.1",
+  "version": "1.8.2",
   "description": "Baseup by basement. - backup otomatis database & folder ke komputer, server (SMB/SFTP), atau cloud S3",
   "main": "src/main.js",
+  "repository": "github:kodefess/baseup",
   "author": "basement.",
   "license": "MIT",
   "scripts": {
@@ -53,7 +54,7 @@
         "nsis"
       ],
       "icon": "assets/icon.ico",
-      "artifactName": "Baseup-Setup-${version}.${ext}"
+      "artifactName": "Baseup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -61,7 +62,17 @@
       "perMachine": true,
       "createDesktopShortcut": true,
       "shortcutName": "Baseup",
-      "uninstallDisplayName": "Baseup by basement."
+      "uninstallDisplayName": "Baseup by basement.",
+      "installerLanguages": [
+        "id_ID"
+      ],
+      "language": "1057",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerSidebar": "assets/brand/installer/installer-sidebar.bmp",
+      "uninstallerSidebar": "assets/brand/installer/uninstaller-sidebar.bmp",
+      "installerHeader": "assets/brand/installer/installer-header.bmp",
+      "include": "build/installer.nsh"
     },
     "npmRebuild": false
   }

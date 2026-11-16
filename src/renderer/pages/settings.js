@@ -115,7 +115,8 @@ function pageSettings() {
 
     <div class="card set"><div class="card-b">
       <h3>Tentang</h3>
-      <div class="opt"><div class="grow"><div class="t">Baseup <span class="muted num">v${esc(S.snap.version)}</span></div><div class="s">Dibuat oleh <b>basement.</b> · Data aplikasi: <span class="mono sel">${esc(S.snap.dataDir)}</span></div></div>
+      ${updateRows(s)}
+      <div class="opt"><div class="grow"><div class="t">Data aplikasi</div><div class="s">Dibuat oleh <b>basement.</b> · <span class="mono sel">${esc(S.snap.dataDir)}</span></div></div>
         <button class="btn sm" data-act="open-path" data-path="${esc(S.snap.dataDir)}">Buka folder data</button></div>
       <div class="opt"><div class="grow"><div class="t">Tur pengenalan</div><div class="s">Penjelasan singkat fungsi setiap menu dan langkah pemakaiannya.</div></div>
         <button class="btn sm" data-act="tour">${I("compass", "xs")}Mulai tur</button></div>
@@ -126,6 +127,34 @@ function pageSettings() {
   );
 }
 
+// Versi, status update, cek otomatis, dan sumber update (bagian "Tentang").
+function updateRows(s) {
+  const u = S.update || { phase: "idle" };
+  const v = u.info && u.info.version;
+  const checked = u.checkedAt ? ` · diperiksa ${rel(u.checkedAt)}` : "";
+  const status = {
+    idle: `<span class="muted">Belum diperiksa</span>`,
+    checking: `<span class="muted"><span class="spin upd-spin"></span>Memeriksa update…</span>`,
+    latest: `<span class="upd-ok">${I("ok", "xs")}Versi terbaru${checked}</span>`,
+    available: `<span class="upd-new">${I("download", "xs")}Versi v${esc(v)} tersedia${checked}</span>`,
+    downloading: `<span class="upd-new">${I("download", "xs")}Mengunduh v${esc(v)}…</span>`,
+    ready: `<span class="upd-new">${I("sparkle", "xs")}v${esc(v)} siap dipasang</span>`,
+    installing: `<span class="muted"><span class="spin upd-spin"></span>Memasang update…</span>`,
+    error: `<span class="upd-err">${I("alert", "xs")}${esc(u.error || "Gagal memeriksa update")}</span>`,
+  }[u.phase];
+  const hasUpdate = ["available", "downloading", "ready"].includes(u.phase);
+  const btn = hasUpdate
+    ? `<button class="btn sm pri" data-act="update-open">${I("sparkle", "xs")}Lihat update</button>`
+    : `<button class="btn sm" data-act="update-check" ${u.phase === "checking" || u.phase === "installing" ? "disabled" : ""}>${I("refresh", "xs")}Periksa update</button>`;
+  return `
+    <div class="opt upd-row"><div class="upd-logo"><img src="../../assets/logo.svg" alt=""/></div>
+      <div class="grow"><div class="t">Baseup <span class="muted num">v${esc(S.snap.version)}</span></div><div class="s">${status}</div></div>${btn}</div>
+    ${opt("autoUpdateCheck", "Periksa update otomatis", "Saat Baseup dibuka dan setiap 12 jam. Update hanya dipasang setelah Anda setuju.", s.autoUpdateCheck !== false)}
+    <div class="field" style="margin:10px 0 4px"><label>Sumber update</label>
+      <input class="input mono" data-act="set-update-source" value="${esc(s.updateSource || "")}" placeholder="${esc(u.source || "github:pemilik/repo")}"/>
+      <div class="hint">Kosongkan untuk memakai bawaan. Bisa <span class="mono">github:pemilik/repo</span>, URL folder berisi <span class="mono">latest.yml</span>, atau folder jaringan seperti <span class="mono">\\\\server\\update</span>.</div></div>`;
+}
+
 function toolField(key, name, val, detected) {
   return `<div class="field"><label class="mono">${name}</label>
     <div class="ig"><input class="input mono" placeholder="${detected ? esc(detected) : "Deteksi otomatis"}" value="${esc(val)}" data-act="set-tool" data-key="${key}"/><button class="btn" data-act="tool-browse" data-key="${key}" data-name="${name}">Pilih…</button></div>
@@ -133,6 +162,13 @@ function toolField(key, name, val, detected) {
 }
 
 Object.assign(ACTIONS, {
+  async "update-check"() {
+    const u = await api.checkUpdate();
+    if (u.phase === "available" || u.phase === "ready") openUpdateModal();
+    else if (u.phase === "latest") toast(`Baseup v${u.current} sudah versi terbaru`);
+    else if (u.phase === "error") toast(u.error, "err");
+  },
+  "update-open": () => openUpdateModal(),
   "lock-now": () => api.lockNow(),
   "pw-set": () => openPasswordModal("set"),
   "pw-change": () => openPasswordModal("change"),
@@ -199,6 +235,11 @@ Object.assign(ACTIONS, {
 });
 
 Object.assign(CHANGE_FN, {
+  async "set-update-source"(el) {
+    await api.saveSettings({ updateSource: el.value.trim() });
+    toast("Sumber update disimpan");
+    refresh();
+  },
   async "set-toggle"(el) {
     await api.saveSettings({ [el.dataset.key]: el.checked });
     toast("Pengaturan disimpan");

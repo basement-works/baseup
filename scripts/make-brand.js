@@ -134,6 +134,95 @@ async function rasterize(svgText, w, h) {
   return Buffer.from(b64, "base64");
 }
 
+// Piksel mentah RGBA (untuk BMP installer NSIS)
+async function rasterizeRaw(svgText, w, h) {
+  await rasterize(svg(1, 1, ""), 1, 1); // pastikan painter siap
+  const sized = svgText.replace(/<svg ([^>]*?)width="[^"]*" height="[^"]*"/, `<svg $1width="${w}" height="${h}"`);
+  const b64 = await painter.webContents.executeJavaScript(`(async () => {
+    const img = new Image();
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(${JSON.stringify(sized)});
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = ${w}; c.height = ${h};
+    const x = c.getContext("2d");
+    x.imageSmoothingQuality = "high";
+    x.drawImage(img, 0, 0, ${w}, ${h});
+    const d = x.getImageData(0, 0, ${w}, ${h}).data;
+    let s = "";
+    for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000));
+    return btoa(s);
+  })()`);
+  return Buffer.from(b64, "base64");
+}
+
+// BMP 24-bit tanpa kompresi: satu-satunya format yang diterima MUI2 NSIS
+function bmp24(rgba, w, h) {
+  const row = Math.ceil((w * 3) / 4) * 4;
+  const size = 54 + row * h;
+  const b = Buffer.alloc(size);
+  b.write("BM", 0);
+  b.writeUInt32LE(size, 2);
+  b.writeUInt32LE(54, 10);
+  b.writeUInt32LE(40, 14);
+  b.writeInt32LE(w, 18);
+  b.writeInt32LE(h, 22);
+  b.writeUInt16LE(1, 26);
+  b.writeUInt16LE(24, 28);
+  b.writeUInt32LE(row * h, 34);
+  b.writeInt32LE(2835, 38);
+  b.writeInt32LE(2835, 42);
+  for (let y = 0; y < h; y++) {
+    const o = 54 + (h - 1 - y) * row;
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      b[o + x * 3] = rgba[i + 2];
+      b[o + x * 3 + 1] = rgba[i + 1];
+      b[o + x * 3 + 2] = rgba[i];
+    }
+  }
+  return b;
+}
+
+// ---------- Installer (NSIS) ----------
+// Sidebar halaman Selamat Datang/Selesai: 164 × 314. Installer gelap, uninstaller terang.
+function sidebar(dark, { label }) {
+  const W = 164;
+  const H = 314;
+  const bg = dark ? C.gun : C.paper;
+  const fg = dark ? C.steel : C.ink;
+  const dim = dark ? C.dimDark : C.dimLight;
+  const line = dark ? C.lineDark : C.lineLight;
+  // mark besar bergaris di kanan bawah, terpotong tepi
+  const gh = 250;
+  const s = gh / BOX.h;
+  const ghost =
+    `<g transform="translate(${W - gh * MARK_W * 0.62} ${H - gh * 0.66}) scale(${s}) translate(${-BOX.x} ${-BOX.y})">` +
+    PARTS.map((p) => `<path d="${p.d}" fill="none" stroke="${p.accent ? C.accent : line}" stroke-width="${1.5 / s}"/>`).join("") +
+    "</g>";
+  const x = 22;
+  const name = textPath("Baseup", { wght: 600, size: 30, x, y: 112, tracking: -0.75 });
+  const by = textPath("by basement.", { font: mono, wght: 400, size: 10, x, y: 132 });
+  const lab = textPath(label, { font: mono, wght: 500, size: 9, x, y: H - 22, tracking: 1.2 });
+  const body =
+    `<rect width="${W}" height="${H}" fill="${bg}"/>${ghost}` +
+    markAt(x, 30, 46, fg) +
+    `<path d="${name.d}" fill="${fg}"/><path d="${by.d}" fill="${dim}"/>` +
+    `<rect x="${x}" y="${H - 44}" width="18" height="3" rx="1.5" fill="${C.accent}"/>` +
+    `<path d="${lab.d}" fill="${dim}"/>`;
+  return svg(W, H, body);
+}
+
+// Gambar header (kanan atas halaman wizard): 150 × 57, latar mengikuti MUI_BGCOLOR (paper)
+function installerHeader() {
+  const W = 150;
+  const H = 57;
+  const l = lockup(C.ink, C.ink, 160);
+  const lh = 24;
+  const s = lh / l.height;
+  const x = W - 14 - l.width * s;
+  return svg(W, H, `<rect width="${W}" height="${H}" fill="${C.paper}"/><g transform="translate(${x} ${(H - lh) / 2}) scale(${s})">${l.body}</g>`);
+}
+
 function ico(pngs) {
   const header = Buffer.alloc(6 + 16 * pngs.length);
   header.writeUInt16LE(1, 2);
@@ -153,7 +242,7 @@ function ico(pngs) {
 }
 
 async function main() {
-  const dirs = ["logo", "lockup", "banner", "repo"];
+  const dirs = ["logo", "lockup", "banner", "repo", "installer"];
   dirs.forEach((d) => fs.mkdirSync(path.join(OUT, d), { recursive: true }));
   const put = (rel, data) => {
     fs.writeFileSync(path.join(OUT, rel), data);
@@ -213,6 +302,15 @@ async function main() {
   put("repo/favicon.ico", ico(fav));
   put("repo/favicon-32.png", fav[1][1]);
   put("repo/apple-touch-icon-180.png", await logoPng(180));
+
+  // Installer & uninstaller NSIS (BMP 24-bit, dipakai electron-builder)
+  const bmp = async (rel, svgText, w, h) => {
+    put(rel, bmp24(await rasterizeRaw(svgText, w, h), w, h));
+    put(rel.replace(/\.bmp$/, ".png"), await rasterize(svgText, w, h)); // pratinjau
+  };
+  await bmp("installer/installer-sidebar.bmp", sidebar(true, { label: "INSTALL" }), 164, 314);
+  await bmp("installer/uninstaller-sidebar.bmp", sidebar(false, { label: "UNINSTALL" }), 164, 314);
+  await bmp("installer/installer-header.bmp", installerHeader(), 150, 57);
   app.quit();
 }
 

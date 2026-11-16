@@ -100,6 +100,19 @@ Hanya **satu** scheduler aktif pada satu waktu (`engine.lock`), jadi tidak ada b
 | `logs/` | log engine |
 | `queue/` | perintah UI → scheduler |
 
+## Merilis update
+
+Pengguna menekan **Pengaturan → Tentang → Periksa update**; Baseup juga memeriksa otomatis saat dibuka dan setiap 12 jam (bisa dimatikan). Installer yang diunduh diverifikasi SHA-512 sebelum dipasang, lalu dipasang dengan satu izin Administrator: Service Windows dihentikan sementara, installer berjalan senyap, dan Baseup terbuka lagi otomatis.
+
+1. Naikkan `version` di `package.json`, lalu `pnpm dist`.
+2. Unggah dua file dari folder hasil build: `Baseup-<versi>.exe` dan `latest.yml` (jangan diubah; berisi checksum).
+3. Taruh di salah satu sumber update:
+   - **GitHub Releases** (bawaan, dari `repository` di `package.json`): buat rilis dan lampirkan kedua file. Repository harus **publik** karena aplikasi tidak menyimpan token. Catatan rilis diambil dari deskripsi rilis.
+   - **URL** (website, S3, R2): taruh kedua file di satu folder, lalu isi **Sumber update** dengan URL folder itu.
+   - **Folder jaringan** (praktis untuk kantor): salin kedua file ke mis. `\\server\baseup-update`, lalu isi **Sumber update** dengan path itu.
+
+Catatan rilis untuk sumber URL/folder bisa ditambahkan di `latest.yml` sebagai blok `releaseNotes: |`.
+
 ## Struktur kode
 
 ```

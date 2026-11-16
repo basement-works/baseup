@@ -13,6 +13,11 @@
 })();
 
 async function start() {
+  S.update = await api.updateStatus().catch(() => null);
+  api.on("update-status", (u) => {
+    S.update = u;
+    render();
+  });
   await Promise.all([loadHistory(), loadEvents()]);
   await refresh();
   setInterval(refresh, 1000);

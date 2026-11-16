@@ -14,6 +14,7 @@ const MODULES = {
   backups: require("./backups"),
   system: require("./system"),
   security: require("./security"),
+  update: require("./update"),
 };
 
 function collectHandlers() {
