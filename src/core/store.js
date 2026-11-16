@@ -18,6 +18,7 @@ function resolveDataDir() {
 
 const DATA_DIR = resolveDataDir();
 const P = {
+<<<<<<< HEAD
   config: path.join(DATA_DIR, "config.json"),
   state: path.join(DATA_DIR, "state.json"),
   status: path.join(DATA_DIR, "status.json"),
@@ -30,6 +31,20 @@ const P = {
   lock: path.join(DATA_DIR, "engine.lock"),
   queue: path.join(DATA_DIR, "queue"),
   logs: path.join(DATA_DIR, "logs"),
+=======
+  config: path.join(DATA_DIR, 'config.json'),
+  state: path.join(DATA_DIR, 'state.json'),
+  status: path.join(DATA_DIR, 'status.json'),
+  history: path.join(DATA_DIR, 'history.jsonl'),
+  events: path.join(DATA_DIR, 'events.jsonl'),
+  health: path.join(DATA_DIR, 'health.json'),
+  key: path.join(DATA_DIR, 'secret.key'),
+  auth: path.join(DATA_DIR, 'auth.json'),
+  lock: path.join(DATA_DIR, 'engine.lock'),
+  updatePending: path.join(DATA_DIR, 'update-pending.json'),
+  queue: path.join(DATA_DIR, 'queue'),
+  logs: path.join(DATA_DIR, 'logs'),
+>>>>>>> 066a4d287808e122fae188ccc3eff6885bc9ae55
 };
 
 function ensureDirs() {
