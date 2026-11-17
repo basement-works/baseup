@@ -198,7 +198,8 @@ function Node({
         <>
           <rect x={x} y={y} width={w} height={40} style={{ fill: on ? "var(--panel-2)" : "var(--panel)" }} />
           <Icon x={x + w / 2 - 9} y={y + 11} width={18} height={18} style={{ color: iconColor, shapeRendering: "geometricPrecision" }} />
-          <text x={x + w / 2} y={y + 59} textAnchor="middle" style={{ ...T, fill: fg, fontSize: 10.5, letterSpacing: "0.04em", fontWeight: 600 }}>
+          {/* saat off, label naik agar ada ruang untuk baris "OFF" di bawahnya */}
+          <text x={x + w / 2} y={y + (on ? 59 : 54)} textAnchor="middle" style={{ ...T, fill: fg, fontSize: 10.5, letterSpacing: "0.04em", fontWeight: 600 }}>
             {label.toUpperCase()}
           </text>
         </>
@@ -242,7 +243,7 @@ function Node({
         </g>
       )}
       {!on && vertical && (
-        <text x={x + w / 2} y={y + 66} textAnchor="middle" style={{ ...T, fill: "var(--dim)", fontSize: 9, letterSpacing: "0.08em" }}>
+        <text x={x + w / 2} y={y + 66.5} textAnchor="middle" style={{ ...T, fill: "var(--dim)", fontSize: 9, letterSpacing: "0.08em" }}>
           OFF
         </text>
       )}

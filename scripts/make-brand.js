@@ -184,43 +184,189 @@ function bmp24(rgba, w, h) {
 }
 
 // ---------- Installer (NSIS) ----------
-// Sidebar halaman Selamat Datang/Selesai: 164 × 314. Installer gelap, uninstaller terang.
-function sidebar(dark, { label }) {
-  const W = 164;
-  const H = 314;
-  const bg = dark ? C.gun : C.paper;
-  const fg = dark ? C.steel : C.ink;
-  const dim = dark ? C.dimDark : C.dimLight;
-  const line = dark ? C.lineDark : C.lineLight;
-  // mark besar bergaris di kanan bawah, terpotong tepi
-  const gh = 250;
-  const s = gh / BOX.h;
-  const ghost =
-    `<g transform="translate(${W - gh * MARK_W * 0.62} ${H - gh * 0.66}) scale(${s}) translate(${-BOX.x} ${-BOX.y})">` +
-    PARTS.map((p) => `<path d="${p.d}" fill="none" stroke="${p.accent ? C.accent : line}" stroke-width="${1.5 / s}"/>`).join("") +
-    "</g>";
-  const x = 22;
-  const name = textPath("Baseup", { wght: 600, size: 30, x, y: 112, tracking: -0.75 });
-  const by = textPath("by basement.", { font: mono, wght: 400, size: 10, x, y: 132 });
-  const lab = textPath(label, { font: mono, wght: 500, size: 9, x, y: H - 22, tracking: 1.2 });
-  const body =
-    `<rect width="${W}" height="${H}" fill="${bg}"/>${ghost}` +
-    markAt(x, 30, 46, fg) +
-    `<path d="${name.d}" fill="${fg}"/><path d="${by.d}" fill="${dim}"/>` +
-    `<rect x="${x}" y="${H - 44}" width="18" height="3" rx="1.5" fill="${C.accent}"/>` +
-    `<path d="${lab.d}" fill="${dim}"/>`;
-  return svg(W, H, body);
+// Gaya mengikuti situs web (web/src/app/globals.css, mode gelap): latar #0e0e0e,
+// panel #161616 dengan celah 4px, garis 1px #343434, sudut siku (radius 0), label
+// Geist Mono huruf kapital, satu aksen #ff4500, garis sirkuit siku dengan jalur
+// aktif putus-putus oranye, sambungan kotak kecil, dan braket sudut oranye.
+// Sidebar halaman Selamat Datang/Selesai: 164 × 314 (ukuran asli MUI2, agar tajam).
+const WEB = {
+  bg: "#0e0e0e",
+  panel: "#161616",
+  panel2: "#1e1e1e",
+  line: "#343434",
+  dim: "#737373",
+  fg: "#f2f2f2",
+  primary: "#ff4500",
+  grid: "rgba(255,255,255,0.045)",
+  body: "#eceae6", // badan silinder logo
+};
+const SB = { W: 164, H: 314, gap: 4 };
+
+// Ikon lucide (grid 24, stroke 2) — sama dengan ikon node pipeline di web
+const LUCIDE = {
+  db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+  folder:
+    '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  shield:
+    '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+};
+const lucide = (name, cx, cy, size, stroke) =>
+  `<g transform="translate(${cx - size / 2} ${cy - size / 2}) scale(${size / 24})" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${LUCIDE[name]}</g>`;
+
+// Teks mono kapital (label gaya web)
+const monoText = (str, { x, y, size = 8, wght = 600, fill = WEB.fg, anchor = "start", tracking = 1.1 }) => {
+  const t = textPath(str, { font: mono, wght, size, x: 0, y: 0, tracking });
+  const dx = anchor === "end" ? x - t.width : anchor === "middle" ? x - t.width / 2 : x;
+  return `<path transform="translate(${dx} ${y})" d="${t.d}" fill="${fill}"/>`;
+};
+
+// Mark logo: tutup terangkat `lift` satuan grid; `ghost` = irisan berupa garis putus-putus
+function markLift(x, y, h, { lift = 0, ghost = null }) {
+  const s = h / BOX.h;
+  const parts = PARTS.map((p) => {
+    if (p.accent) return `<path d="${p.d}" transform="translate(0 ${-lift})" fill="${WEB.primary}"/>`;
+    if (ghost) return `<path d="${p.d}" fill="none" stroke="${ghost}" stroke-width="${1 / s}" stroke-dasharray="${4 / s} ${3 / s}"/>`;
+    return `<path d="${p.d}" fill="${WEB.body}"/>`;
+  }).join("");
+  return `<g transform="translate(${x} ${y}) scale(${s}) translate(${-BOX.x} ${-BOX.y})">${parts}</g>`;
 }
 
-// Gambar header (kanan atas halaman wizard): 150 × 57, latar mengikuti MUI_BGCOLOR (paper)
+// Panel bergrid dengan celah 4px dari tepi, plus braket sudut oranye
+function sidebarFrame() {
+  const { W, H, gap } = SB;
+  const pw = W - gap * 2;
+  const ph = H - gap * 2;
+  let grid = "";
+  for (let x = gap + 16; x < W - gap; x += 16) grid += `M${x + 0.5} ${gap}V${H - gap}`;
+  for (let y = gap + 16; y < H - gap; y += 16) grid += `M${gap} ${y + 0.5}H${W - gap}`;
+  const k = 9; // panjang braket
+  const a = gap + 0.5;
+  const b = W - gap - 0.5;
+  const bracket =
+    `<path d="M${a} ${a + k}V${a}H${a + k}M${b - k} ${a}H${b}V${a + k}" fill="none" stroke="${WEB.primary}" stroke-width="1"/>`;
+  return (
+    `<rect width="${W}" height="${H}" fill="${WEB.bg}"/>` +
+    `<rect x="${gap}" y="${gap}" width="${pw}" height="${ph}" fill="${WEB.panel}"/>` +
+    `<path d="${grid}" stroke="${WEB.grid}" stroke-width="1"/>` +
+    `<rect x="${gap + 0.5}" y="${gap + 0.5}" width="${pw - 1}" height="${ph - 1}" fill="none" stroke="${WEB.line}"/>` +
+    bracket
+  );
+}
+
+// Node kotak gaya pipeline web: on = ikon oranye + latar panel-2, off = ikon redup
+const node = (cx, cy, name, on, size = 26) => {
+  const x = Math.round(cx - size / 2);
+  const y = Math.round(cy - size / 2);
+  return (
+    `<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${on ? WEB.panel2 : WEB.panel}"/>` +
+    `<rect x="${x + 0.5}" y="${y + 0.5}" width="${size - 1}" height="${size - 1}" fill="none" stroke="${WEB.line}"/>` +
+    lucide(name, x + size / 2, y + size / 2, 13, on ? WEB.primary : WEB.dim)
+  );
+};
+
+// Garis sirkuit: aktif = putus-putus oranye, pasif = garis 1px
+const wire = (d, on) =>
+  on
+    ? `<path d="${d}" fill="none" stroke="${WEB.primary}" stroke-width="1" stroke-dasharray="3 2"/>`
+    : `<path d="${d}" fill="none" stroke="${WEB.line}" stroke-width="1"/>`;
+const joint = (x, y, on) => `<rect x="${x - 2}" y="${y - 2}" width="4" height="4" fill="${on ? WEB.primary : WEB.line}"/>`;
+
+// Kartu kecil ala "BASEUP ENGINE" di web
+function engineCard({ y, title, right, status, pct, on }) {
+  const x = 18;
+  const w = SB.W - 36;
+  const h = 46;
+  const barW = w - 20;
+  return (
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${WEB.bg}"/>` +
+    `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" fill="none" stroke="${WEB.line}"/>` +
+    monoText(title, { x: x + 10, y: y + 15, size: 7.5, wght: 700 }) +
+    monoText(right, { x: x + w - 10, y: y + 15, size: 7.5, wght: 400, fill: WEB.dim, anchor: "end", tracking: 0.4 }) +
+    monoText(status, { x: x + 10, y: y + 30, size: 7.5, wght: 600, fill: on ? WEB.fg : WEB.dim }) +
+    monoText(pct, { x: x + w - 10, y: y + 30, size: 7.5, wght: 400, fill: WEB.dim, anchor: "end", tracking: 0.4 }) +
+    `<rect x="${x + 10}" y="${y + 36}" width="${barW}" height="2" fill="${WEB.panel2}"/>` +
+    `<rect x="${x + 10}" y="${y + 36}" width="${on ? barW : barW * 0.4}" height="2" fill="${on ? WEB.primary : WEB.dim}"/>`
+  );
+}
+
+// Label bawah: garis aksen + breadcrumb "BASEUP / INSTALL" (bagian akhir oranye, seperti web)
+function sidebarFooter(label) {
+  const { H } = SB;
+  const x = 18;
+  const brand = textPath("BASEUP", { font: mono, wght: 700, size: 8.5, x, y: H - 22, tracking: 1.2 });
+  const slash = textPath("/", { font: mono, wght: 400, size: 8.5, x: x + brand.width + 6, y: H - 22 });
+  const lab = textPath(label, { font: mono, wght: 700, size: 8.5, x: x + brand.width + 6 + slash.width + 6, y: H - 22, tracking: 1.2 });
+  return (
+    `<rect x="${x}" y="${H - 40}" width="16" height="2" fill="${WEB.primary}"/>` +
+    `<path d="${brand.d}" fill="${WEB.fg}"/><path d="${slash.d}" fill="${WEB.dim}"/><path d="${lab.d}" fill="${WEB.primary}"/>`
+  );
+}
+
+// Tata letak bersama: tiga node sumber di atas → sambungan → silinder → kartu
+const LAYOUT = { nodeY: 42, jointY: 74, cx: 82, markY: 96, markH: 74, cardY: 196 };
+const NODE_X = [38, 82, 126];
+const NODES = ["db", "folder", "cloud"];
+
+function installerSidebar() {
+  const { nodeY, jointY, cx, markY, markH, cardY } = LAYOUT;
+  const mw = markH * MARK_W;
+  const capTop = markY - 4; // tutup terangkat ±4px
+  const wires =
+    NODE_X.map((x) => wire(`M${x + 0.5} ${nodeY + 13}V${jointY + 0.5}H${cx + 0.5}`, true)).join("") +
+    wire(`M${cx + 0.5} ${jointY}V${capTop}`, true) +
+    wire(`M${cx + 0.5} ${markY + markH + 2}V${cardY}`, false);
+  const body =
+    sidebarFrame() +
+    `<defs><radialGradient id="glow"><stop offset="0" stop-color="${WEB.primary}" stop-opacity=".28"/><stop offset="1" stop-color="${WEB.primary}" stop-opacity="0"/></radialGradient></defs>` +
+    `<ellipse cx="${cx}" cy="${markY + 10}" rx="46" ry="30" fill="url(#glow)"/>` +
+    wires +
+    joint(cx + 0.5, jointY + 0.5, true) +
+    markLift(cx - mw / 2, markY, markH, { lift: 10 }) +
+    NODE_X.map((x, i) => node(x, nodeY, NODES[i], true)).join("") +
+    engineCard({ y: cardY, title: "BASEUP ENGINE", right: "SETUP", status: "READY", pct: "100%", on: true }) +
+    sidebarFooter("INSTALL");
+  return svg(SB.W, SB.H, body);
+}
+
+function uninstallerSidebar() {
+  const { nodeY, jointY, cx, markY, markH, cardY } = LAYOUT;
+  const mw = markH * MARK_W;
+  const capTop = markY - 9;
+  const bx = Math.round(cx + mw / 2 + 2); // node perisai di kanan bawah silinder
+  const by = Math.round(markY + markH - 12);
+  const wires =
+    NODE_X.map((x) => wire(`M${x + 0.5} ${nodeY + 13}V${jointY + 0.5}H${cx + 0.5}`, false)).join("") +
+    wire(`M${cx + 0.5} ${jointY}V${capTop}`, false) +
+    wire(`M${cx + 0.5} ${markY + markH + 2}V${cardY}`, false);
+  const body =
+    sidebarFrame() +
+    wires +
+    joint(cx + 0.5, jointY + 0.5, false) +
+    markLift(cx - mw / 2, markY, markH, { lift: 22, ghost: "#4a4a4a" }) +
+    NODE_X.map((x, i) => node(x, nodeY, NODES[i], false)).join("") +
+    `<rect x="${bx - 15}" y="${by - 15}" width="30" height="30" fill="${WEB.panel}"/>` + // celah di sekitar node
+    node(bx, by, "shield", true, 26) +
+    engineCard({ y: cardY, title: "FILE BACKUP", right: "TUJUAN", status: "TETAP AMAN", pct: "OK", on: true }) +
+    sidebarFooter("UNINSTALL");
+  return svg(SB.W, SB.H, body);
+}
+
+// Gambar header (kanan atas halaman wizard): 150 × 57, latar = MUI_BGCOLOR (#0e0e0e)
 function installerHeader() {
   const W = 150;
   const H = 57;
-  const l = lockup(C.ink, C.ink, 160);
-  const lh = 24;
-  const s = lh / l.height;
-  const x = W - 14 - l.width * s;
-  return svg(W, H, `<rect width="${W}" height="${H}" fill="${C.paper}"/><g transform="translate(${x} ${(H - lh) / 2}) scale(${s})">${l.body}</g>`);
+  const mh = 22;
+  const mw = mh * MARK_W;
+  const mx = W - 16 - mw;
+  const my = (H - mh) / 2;
+  return svg(
+    W,
+    H,
+    `<rect width="${W}" height="${H}" fill="${WEB.bg}"/>` +
+      markLift(mx, my, mh, { lift: 0 }) +
+      monoText("BASEUP", { x: mx - 9, y: H / 2 + 3, size: 9, wght: 700, anchor: "end", tracking: 1.3 })
+  );
 }
 
 function ico(pngs) {
@@ -308,8 +454,8 @@ async function main() {
     put(rel, bmp24(await rasterizeRaw(svgText, w, h), w, h));
     put(rel.replace(/\.bmp$/, ".png"), await rasterize(svgText, w, h)); // pratinjau
   };
-  await bmp("installer/installer-sidebar.bmp", sidebar(true, { label: "INSTALL" }), 164, 314);
-  await bmp("installer/uninstaller-sidebar.bmp", sidebar(false, { label: "UNINSTALL" }), 164, 314);
+  await bmp("installer/installer-sidebar.bmp", installerSidebar(), 164, 314);
+  await bmp("installer/uninstaller-sidebar.bmp", uninstallerSidebar(), 164, 314);
   await bmp("installer/installer-header.bmp", installerHeader(), 150, 57);
   app.quit();
 }

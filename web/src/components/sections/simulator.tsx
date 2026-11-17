@@ -104,7 +104,6 @@ export function Simulator() {
   const [lines, setLines] = React.useState<Line[]>([])
   const [running, setRunning] = React.useState(false)
   const timers = React.useRef<number[]>([])
-  const box = React.useRef<HTMLDivElement>(null)
 
   const stop = () => {
     timers.current.forEach(clearTimeout)
@@ -127,11 +126,6 @@ export function Simulator() {
       )
     })
   }
-
-  React.useEffect(() => {
-    const el = box.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [lines])
 
   const toggleDst = (k: Dst) =>
     setDst((p) =>
@@ -202,7 +196,9 @@ export function Simulator() {
           <PanelHead icon={<SquareTerminal />} label="engine.log" count={`${lines.length} lines`} />
           <Panel className="relative flex min-h-[420px] flex-1 flex-col bg-background p-1">
             <Brackets />
-            <div ref={box} data-lenis-prevent className="h-[452px] overflow-y-auto p-4 font-mono text-[12.5px] leading-[1.9] md:p-6">
+            {/* Tanpa scroll sendiri: log tumbuh mengikuti isinya, jadi scroll halaman (Lenis)
+                tidak tertahan saat kursor/jari berada di atas log. */}
+            <div className="min-h-[452px] p-4 font-mono text-[12.5px] leading-[1.9] md:p-6">
               {lines.length === 0 && (
                 <p className="text-dim">
                   Nothing has run yet. Set up the job on the left, then press <span className="text-primary">Run backup</span>.

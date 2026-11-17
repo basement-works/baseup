@@ -5,7 +5,7 @@
     jatuh tepat di kolom piksel 0 dan `width`;
   - posisi kiri/atas di dalam blok dibulatkan ke piksel utuh;
   - lengkung digambar dengan geometricPrecision (antialias halus).
-  Saat hover, tutup terangkat tepat 2px.
+  Logo statis: tidak ada animasi hover.
 */
 
 const CAP = "M52 58A76 26 0 1 1 204 58A76 26 0 1 1 52 58Z"
@@ -14,7 +14,7 @@ const SLICE_2 = "M52 148A76 26 0 0 0 204 148V198A76 26 0 0 1 52 198Z"
 
 export const TILE = "#1d1f23"
 
-export function LogoMark({ width = 24, box = 64, hot = false }: { width?: number; box?: number; hot?: boolean }) {
+export function LogoMark({ width = 24, box = 64 }: { width?: number; box?: number }) {
   const scale = width / 152
   const height = Math.ceil(192 * scale)
   const left = Math.round((box - width) / 2)
@@ -32,14 +32,7 @@ export function LogoMark({ width = 24, box = 64, hot = false }: { width?: number
     >
       <path d={SLICE_2} fill="#eceae6" />
       <path d={SLICE_1} fill="#eceae6" />
-      <path
-        d={CAP}
-        fill="#ff4500"
-        style={{
-          transform: hot ? `translateY(${-2 / scale}px)` : "none",
-          transition: "transform .45s cubic-bezier(.16,1,.3,1)",
-        }}
-      />
+      <path d={CAP} fill="#ff4500" />
     </svg>
   )
 }

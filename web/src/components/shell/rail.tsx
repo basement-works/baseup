@@ -85,23 +85,12 @@ function RailButton({
   )
 }
 
-/** Blok logo: tile ikon aplikasi di skala pas piksel, tutup terangkat saat hover. */
+/** Blok logo: tile ikon aplikasi di skala pas piksel, statis (tanpa animasi hover). */
 function LogoBlock({ className, size }: { className: string; size: number }) {
   const scrollTo = useScrollTo()
-  const [hot, setHot] = React.useState(false)
   return (
-    <button
-      type="button"
-      onClick={() => scrollTo("top")}
-      onMouseEnter={() => setHot(true)}
-      onMouseLeave={() => setHot(false)}
-      onFocus={() => setHot(true)}
-      onBlur={() => setHot(false)}
-      aria-label="Baseup, back to top"
-      className={className}
-      style={{ background: TILE }}
-    >
-      <LogoMark width={size === 64 ? 30 : 22} box={size} hot={hot} />
+    <button type="button" onClick={() => scrollTo("top")} aria-label="Baseup, back to top" className={className} style={{ background: TILE }}>
+      <LogoMark width={size === 64 ? 30 : 22} box={size} />
     </button>
   )
 }

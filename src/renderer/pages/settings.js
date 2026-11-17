@@ -15,32 +15,6 @@ async function loadSettingsExtras() {
   render();
 }
 
-// Pembaruan aplikasi (baris di kartu Tentang). Alurnya manual: periksa →
-// unduh → pasang. Proses utama mengirim kemajuan lewat event "update-progress";
-// render dibatasi 120 ms agar tetap halus (pola yang sama dengan restore-progress).
-const upd = { state: "idle", version: null, percent: 0, error: "" };
-let updPaint = 0;
-api.on("update-progress", (p) => {
-  if (p.error) {
-    upd.state = "idle";
-    upd.error = p.error;
-  } else if (p.phase === "ready") {
-    upd.state = "ready";
-    upd.percent = 100;
-    upd.error = "";
-  } else {
-    upd.state = "downloading";
-    upd.percent = Math.max(0, Math.min(100, Number(p.percent) || 0));
-    upd.error = "";
-  }
-  if (S.page !== "settings") return;
-  const now = Date.now();
-  if (upd.state === "ready" || now - updPaint > 120) {
-    updPaint = now;
-    render();
-  }
-});
-
 const opt = (key, t, s, on) => `<div class="opt"><div class="grow"><div class="t">${t}</div><div class="s">${s}</div></div><label class="sw"><input type="checkbox" data-act="set-toggle" data-key="${key}" ${on ? "checked" : ""}/><span></span></label></div>`;
 
 function pageSettings() {
@@ -144,7 +118,6 @@ function pageSettings() {
       ${updateRows(s)}
       <div class="opt"><div class="grow"><div class="t">Data aplikasi</div><div class="s">Dibuat oleh <b>basement.</b> · <span class="mono sel">${esc(S.snap.dataDir)}</span></div></div>
         <button class="btn sm" data-act="open-path" data-path="${esc(S.snap.dataDir)}">Buka folder data</button></div>
-      ${updateRow()}
       <div class="opt"><div class="grow"><div class="t">Tur pengenalan</div><div class="s">Penjelasan singkat fungsi setiap menu dan langkah pemakaiannya.</div></div>
         <button class="btn sm" data-act="tour">${I("compass", "xs")}Mulai tur</button></div>
       ${settings().checklistHidden ? `<div class="opt"><div class="grow"><div class="t">Checklist Mulai cepat</div><div class="s">Tampilkan lagi panduan langkah awal di Ringkasan.</div></div><button class="btn sm" data-act="qs-show">Tampilkan</button></div>` : ""}
@@ -188,37 +161,6 @@ function toolField(key, name, val, detected) {
     <div class="hint">${detected ? `<span style="color:var(--green)">●</span> Terdeteksi: <span class="mono">${esc(detected)}</span>` : S.tools ? `<span style="color:var(--amber)">●</span> Belum ditemukan di komputer ini.` : "Memeriksa…"}</div></div>`;
 }
 
-// Baris "Pembaruan aplikasi" di kartu Tentang; tampilannya mengikuti upd.state.
-function updateRow() {
-  const spin = `<span class="muted"><span class="spin" style="width:12px;height:12px;vertical-align:-2px"></span> `;
-  let sub;
-  let bar = "";
-  let btn = `<button class="btn sm" data-act="upd-check">${I("refresh", "xs")}Periksa pembaruan</button>`;
-  if (upd.state === "checking") {
-    sub = `${spin}Memeriksa pembaruan…</span>`;
-    btn = "";
-  } else if (upd.state === "available") {
-    sub = `Versi <b>v${esc(upd.version)}</b> tersedia — yang terpasang v${esc(S.snap.version)}.`;
-    btn = `<button class="btn sm pri" data-act="upd-download">${I("download", "xs")}Unduh v${esc(upd.version)}</button>`;
-  } else if (upd.state === "downloading") {
-    sub = `Mengunduh v${esc(upd.version)} — ${Math.round(upd.percent)}%`;
-    bar = `<div class="bar" style="margin-top:8px"><i style="width:${upd.percent}%"></i></div>`;
-    btn = "";
-  } else if (upd.state === "ready") {
-    sub = `v${esc(upd.version)} sudah terunduh. Pasang untuk memperbarui Baseup.`;
-    btn = `<button class="btn sm pri" data-act="upd-install">${I("zap", "xs")}Pasang &amp; mulai ulang</button>`;
-  } else if (upd.state === "installing") {
-    sub = `${spin}Menutup aplikasi & memasang v${esc(upd.version)}…</span>`;
-    btn = "";
-  } else if (upd.state === "uptodate") {
-    sub = `Baseup v${esc(S.snap.version)} adalah versi terbaru.`;
-    btn = `<button class="btn sm" data-act="upd-check">${I("refresh", "xs")}Periksa lagi</button>`;
-  } else {
-    sub = upd.error ? `<span style="color:var(--red)">${esc(upd.error)}</span>` : "Periksa versi baru, unduh, lalu pasang dari sini.";
-  }
-  return `<div class="opt"><div class="grow"><div class="t">Pembaruan aplikasi</div><div class="s">${sub}</div>${bar}</div>${btn}</div>`;
-}
-
 Object.assign(ACTIONS, {
   async "update-check"() {
     const u = await api.checkUpdate();
@@ -231,61 +173,6 @@ Object.assign(ACTIONS, {
   "pw-set": () => openPasswordModal("set"),
   "pw-change": () => openPasswordModal("change"),
   "pw-remove": () => openPasswordModal("remove"),
-  async "upd-check"() {
-    if (upd.state === "checking" || upd.state === "downloading") return;
-    upd.state = "checking";
-    upd.error = "";
-    render();
-    try {
-      const r = await api.checkUpdate();
-      upd.version = r.version;
-      if (r.available) {
-        upd.state = "available";
-        toast(`Versi baru tersedia: v${r.version}`);
-      } else {
-        upd.state = "uptodate";
-      }
-    } catch (e) {
-      upd.state = "idle";
-      upd.error = e.message;
-    }
-    render();
-  },
-  async "upd-download"() {
-    if (upd.state !== "available") return;
-    upd.state = "downloading";
-    upd.percent = 0;
-    render();
-    try {
-      await api.downloadUpdate(); // transisi ke "ready" datang lewat update-progress
-    } catch (e) {
-      upd.state = "idle";
-      upd.error = e.message;
-      render();
-    }
-  },
-  async "upd-install"() {
-    if (upd.state !== "ready") return;
-    if (
-      !(
-        await confirmBox({
-          title: "Pasang pembaruan?",
-          message: `Baseup ditutup, lalu v${esc(upd.version)} dipasang dan aplikasi dibuka kembali otomatis. Service Windows (bila terpasang) dijeda sebentar dan diaktifkan lagi setelah selesai. Windows mungkin meminta izin Administrator.`,
-          okText: "Pasang & mulai ulang",
-        })
-      )
-    )
-      return;
-    upd.state = "installing";
-    render();
-    try {
-      await api.installUpdate(); // aplikasi ditutup oleh installer; balasan tak selalu datang
-    } catch (e) {
-      upd.state = "ready";
-      toast(e.message, "err");
-      render();
-    }
-  },
   async "qs-show"() {
     await api.saveSettings({ checklistHidden: false });
     refresh();

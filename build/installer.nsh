@@ -1,9 +1,13 @@
 ; Tampilan installer & uninstaller Baseup (di-include electron-builder sebelum MUI2).
 ; Gambar sidebar/header dibuat oleh: pnpm brand  ->  assets/brand/installer/
 
-; Warna latar halaman Selamat Datang/Selesai & header: "paper" Baseup
-!define MUI_BGCOLOR "F6F2EA"
-!define MUI_TEXTCOLOR "1D1F23"
+; Warna halaman Selamat Datang/Selesai & header: mode gelap situs web Baseup
+; (--background #0e0e0e, --foreground #f2f2f2), sama untuk installer & uninstaller.
+!define MUI_BGCOLOR "0E0E0E"
+!define MUI_TEXTCOLOR "F2F2F2"
+; Checkbox "Buka Baseup sekarang" ber-tema Windows mengabaikan warna teks (selalu
+; hitam = tak terbaca di latar gelap); kontrol klasik memakai MUI_TEXTCOLOR.
+!define MUI_FORCECLASSICCONTROLS
 
 !ifndef BUILD_UNINSTALLER
   ; ---------- Installer ----------
