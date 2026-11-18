@@ -4,7 +4,7 @@
   "version": "1.8.2",
   "description": "Baseup by Basement Works - backup otomatis database & folder ke komputer, server (SMB/SFTP), atau cloud S3",
   "main": "src/main.js",
-  "repository": "github:kodefess/baseup",
+  "repository": "github:basement-works/baseup",
   "author": "Basement Works",
   "license": "MIT",
   "scripts": {

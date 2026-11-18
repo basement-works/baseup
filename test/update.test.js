@@ -23,8 +23,8 @@ releaseDate: '2026-11-12T07:05:32.396Z'
 ${extra}`;
 
 test("sumber update: github, URL, folder", () => {
-  assert.deepEqual(u.parseSource("github:kodefess/baseup"), { type: "github", owner: "kodefess", repo: "baseup", label: "GitHub kodefess/baseup" });
-  assert.equal(u.parseSource("https://github.com/kodefess/baseup.git").type, "github");
+  assert.deepEqual(u.parseSource("github:basement-works/baseup"), { type: "github", owner: "basement-works", repo: "baseup", label: "GitHub basement-works/baseup" });
+  assert.equal(u.parseSource("https://github.com/basement-works/baseup.git").type, "github");
   assert.equal(u.parseSource("https://cdn.contoh.id/baseup/").feed, "https://cdn.contoh.id/baseup/latest.yml");
   assert.equal(u.parseSource("https://cdn.contoh.id/x/latest.yml").feed, "https://cdn.contoh.id/x/latest.yml");
   assert.equal(u.parseSource("\\\\server\\update").type, "folder");
@@ -85,7 +85,7 @@ test("URL & GitHub Releases (fetch tiruan), termasuk repo privat", async () => {
   assert.equal(viaUrl.location, "https://cdn.contoh.id/baseup/Baseup-1.9.0.exe");
 
   const routes = {
-    "https://api.github.com/repos/kodefess/baseup/releases/latest": {
+    "https://api.github.com/repos/basement-works/baseup/releases/latest": {
       tag_name: "v1.9.0",
       body: "## Baru\n- Tombol periksa update",
       assets: [
@@ -96,14 +96,14 @@ test("URL & GitHub Releases (fetch tiruan), termasuk repo privat", async () => {
     "https://dl/latest.yml": feedYml("1.9.0"),
     "https://dl/Baseup-1.9.0.exe": INSTALLER,
   };
-  const gh = await u.checkForUpdate("github:kodefess/baseup", "1.7.1", { fetchImpl: fake(routes) });
+  const gh = await u.checkForUpdate("github:basement-works/baseup", "1.7.1", { fetchImpl: fake(routes) });
   assert.equal(gh.available, true);
   assert.equal(gh.notes, "## Baru\n- Tombol periksa update");
   assert.equal(gh.location, "https://dl/Baseup-1.9.0.exe");
   const dest = await u.downloadUpdate(gh, path.join(dir, "gh", "Baseup-1.9.0.exe"), { fetchImpl: fake(routes) });
   assert.ok(fs.readFileSync(dest).equals(INSTALLER));
 
-  await assert.rejects(u.checkForUpdate("github:kodefess/privat", "1.7.1", { fetchImpl: fake({}) }), /harus publik/);
+  await assert.rejects(u.checkForUpdate("github:basement-works/privat", "1.7.1", { fetchImpl: fake({}) }), /harus publik/);
 });
 
 test("store.readJson membaca JSON ber-BOM (hasil skrip PowerShell 5)", () => {
