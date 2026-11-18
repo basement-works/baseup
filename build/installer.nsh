@@ -29,5 +29,5 @@
   !define MUI_WELCOMEPAGE_TEXT "Wizard ini akan menghapus Baseup dari komputer Anda.$\r$\n$\r$\nJadwal backup yang berjalan akan berhenti. File hasil backup yang sudah tersimpan di tujuan (lokal, SMB/SFTP, atau S3) tidak ikut dihapus."
 
   !define MUI_FINISHPAGE_TITLE "Baseup telah dihapus"
-  !define MUI_FINISHPAGE_TEXT "Terima kasih sudah memakai Baseup by basement.$\r$\n$\r$\nData Anda tetap aman di tujuan backup."
+  !define MUI_FINISHPAGE_TEXT "Terima kasih sudah memakai Baseup by Basement Works$\r$\n$\r$\nData Anda tetap aman di tujuan backup."
 !endif

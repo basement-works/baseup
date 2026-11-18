@@ -54,7 +54,7 @@ const markAt = (x, y, h, fill) => {
 const MARK_W = BOX.w / BOX.h; // rasio lebar/tinggi mark
 
 const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>\n`;
-const logoSvg = () => svg(256, 256, `<!-- Baseup by basement. -->${tile(C.gun)}${mark(C.steel)}`);
+const logoSvg = () => svg(256, 256, `<!-- Baseup by Basement Works -->${tile(C.gun)}${mark(C.steel)}`);
 
 // ---------- Lockup: mark + wordmark ----------
 function lockup(plate, text, h = 160) {
@@ -110,6 +110,134 @@ function banner(W, H, dark, { tagline, spec, big = false }) {
     `<path d="${t.d}" fill="${fg}"/><path d="${sp.d}" fill="${dim}"/>`;
   return svg(W, H, body);
 }
+
+// ---------- Ilustrasi alur (README) ----------
+// Sumber (database & folder) → Baseup (jadwal, enkripsi, verifikasi, restore) → lokasi simpan.
+const ICONS = {
+  hardDrive:
+    '<line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/>',
+  server:
+    '<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
+  terminal: '<path d="m4 17 6-6-6-6"/><path d="M12 19h8"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+};
+const icon = (name, cx, cy, size, stroke) =>
+  LUCIDE[name]
+    ? lucide(name, cx, cy, size, stroke)
+    : `<g transform="translate(${cx - size / 2} ${cy - size / 2}) scale(${size / 24})" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</g>`;
+
+function overview(dark) {
+  const W = 1280;
+  const H = 620;
+  const bg = dark ? C.gun : C.paper;
+  const fg = dark ? C.steel : C.ink;
+  const dim = dark ? C.dimDark : C.dimLight;
+  const line = dark ? "#383b42" : "#d8d0c0";
+  const card = dark ? "#25282d" : "#fffdf8";
+  const well = dark ? "#2f3239" : "#efe8db";
+  const dot = dark ? "#2a2d33" : "#e3dccd";
+  const out = [];
+  const text = (str, o, fill) => out.push(`<path d="${textPath(str, o).d}" fill="${fill}"/>`);
+  const LBL = { font: mono, wght: 500, size: 13, tracking: 1.6 };
+  const label = (str, x, y) => text(str, { ...LBL, x, y }, dim);
+  const widthOf = (str, o) => textPath(str, o).width;
+
+  // Latar, pola titik, bingkai
+  out.push(`<rect width="${W}" height="${H}" fill="${bg}"/>`);
+  out.push(`<defs><pattern id="d" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="${dot}"/></pattern></defs>`);
+  out.push(`<rect x="24" y="24" width="${W - 48}" height="${H - 48}" rx="28" fill="url(#d)" stroke="${line}" stroke-width="2"/>`);
+
+  // Kolom
+  const L = { x: 72, w: 340 };
+  const R = { x: W - 72 - 340, w: 340 };
+  const cx = W / 2;
+  const cy = 250;
+  label("01 / SUMBER", L.x, 92);
+  label("03 / LOKASI SIMPAN", R.x, 92);
+  const mid = "02 / BASEUP";
+  label(mid, cx - widthOf(mid, LBL) / 2, 92);
+
+  const cardAt = (x, y, w, h, ic, title, lines) => {
+    out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="${card}" stroke="${line}" stroke-width="1.5"/>`);
+    const s = 48;
+    const iy = lines.length > 1 ? y + 22 : y + (h - s) / 2;
+    out.push(`<rect x="${x + 18}" y="${iy}" width="${s}" height="${s}" rx="12" fill="${well}"/>`);
+    out.push(icon(ic, x + 18 + s / 2, iy + s / 2, 24, fg));
+    const tx = x + 18 + s + 16;
+    const ty = lines.length > 1 ? y + 46 : y + h / 2 - 4;
+    text(title, { wght: 600, size: 21, x: tx, y: ty, tracking: -0.2 }, fg);
+    lines.forEach((l, i) => text(l, { font: mono, wght: 400, size: 13.5, x: tx, y: ty + 25 + i * 21 }, dim));
+  };
+
+  // Sumber
+  const left = [
+    { y: 128, h: 152, ic: "db", t: "Database", l: ["MySQL · MariaDB", "PostgreSQL · SQLite", "→ dump .sql lengkap"] },
+    { y: 300, h: 152, ic: "folder", t: "Folder & File", l: ["Arsip ZIP bertanggal", "Mirror 1:1 (yang berubah)", "+ pola pengecualian"] },
+  ];
+  // Lokasi simpan
+  const right = [
+    { ic: "hardDrive", t: "Komputer ini", l: ["drive lokal · USB · jaringan"] },
+    { ic: "server", t: "Network share", l: ["SMB · server Windows · NAS"] },
+    { ic: "terminal", t: "SFTP / SSH", l: ["Linux · VPS · OpenSSH"] },
+    { ic: "cloud", t: "Cloud", l: ["S3 · Google Drive · OneDrive"] },
+  ].map((r, i) => ({ ...r, y: 128 + i * 84, h: 72 }));
+
+  // Konektor (digambar di bawah kartu)
+  const ts = 156;
+  const tl = cx - ts / 2;
+  const tr = cx + ts / 2;
+  const wire = (x1, y1, x2, y2) => {
+    const mx = (x1 + x2) / 2;
+    const d = `M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
+    out.push(`<path d="${d}" fill="none" stroke="${line}" stroke-width="2"/>`);
+    out.push(`<path d="${d}" fill="none" stroke="${C.accent}" stroke-width="2.4" stroke-dasharray="0.1 9" stroke-linecap="round"/>`);
+    out.push(`<circle cx="${x1}" cy="${y1}" r="4.5" fill="${bg}" stroke="${C.accent}" stroke-width="2"/>`);
+    out.push(`<circle cx="${x2}" cy="${y2}" r="4.5" fill="${bg}" stroke="${C.accent}" stroke-width="2"/>`);
+  };
+  left.forEach((c, i) => wire(L.x + L.w, c.y + c.h / 2, tl - 10, cy - 24 + i * 48));
+  right.forEach((c, i) => wire(tr + 10, cy - 45 + i * 30, R.x, c.y + c.h / 2));
+
+  left.forEach((c) => cardAt(L.x, c.y, L.w, c.h, c.ic, c.t, c.l));
+  right.forEach((c) => cardAt(R.x, c.y, R.w, c.h, c.ic, c.t, c.l));
+
+  // Tengah: tile logo dengan cincin aksen
+  const ring = ts + 20;
+  out.push(`<rect x="${tl - 10}" y="${cy - ring / 2}" width="${ring}" height="${ring}" rx="${ring * 0.24}" fill="${bg}" stroke="${C.accent}" stroke-opacity="0.45" stroke-width="2"/>`);
+  out.push(`<g transform="translate(${tl} ${cy - ts / 2}) scale(${ts / 256})">${tile(dark ? "#2c2f35" : C.gun)}${mark(C.steel)}</g>`);
+
+  // Chip fitur 2×2
+  const chips = [
+    ["clock", "Jadwal"],
+    ["lock", "AES-256"],
+    ["shield", "Verifikasi"],
+    ["history", "Restore"],
+  ];
+  const cw = 150;
+  const ch = 46;
+  const gap = 12;
+  const gx = cx - cw - gap / 2;
+  const gy = cy + ring / 2 + 26;
+  chips.forEach(([ic, t], i) => {
+    const x = gx + (i % 2) * (cw + gap);
+    const y = gy + Math.floor(i / 2) * (ch + gap);
+    out.push(`<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="23" fill="${card}" stroke="${line}" stroke-width="1.5"/>`);
+    out.push(icon(ic, x + 26, y + ch / 2, 18, C.accent));
+    text(t, { wght: 500, size: 16, x: x + 44, y: y + ch / 2 + 5.5 }, fg);
+  });
+
+  // Kaki: ringkasan & pembuat
+  const fy = H - 62;
+  out.push(`<line x1="72" y1="${fy - 30}" x2="${W - 72}" y2="${fy - 30}" stroke="${line}" stroke-width="1.5"/>`);
+  text("Retensi otomatis · coba ulang · notifikasi · berjalan sebagai Service Windows", { font: mono, wght: 400, size: 13.5, x: 72, y: fy }, dim);
+  const by = "BY BASEMENT WORKS";
+  const BY = { font: mono, wght: 600, size: 13, tracking: 1.6 };
+  text(by, { ...BY, x: W - 72 - widthOf(by, BY), y: fy }, C.accent);
+
+  return svg(W, H, out.join(""));
+}
+
 
 // ---------- Render SVG ke PNG ----------
 // Digambar ke canvas agar ukuran tidak dibatasi resolusi layar.
@@ -441,6 +569,13 @@ async function main() {
   const social = banner(1280, 640, true, { tagline, spec, big: true });
   put("banner/baseup-social-preview.svg", social);
   put("banner/baseup-social-preview.png", await rasterize(social, 1280, 640));
+
+  // Ilustrasi alur README (2 tema)
+  for (const [name, dark] of [["dark", true], ["light", false]]) {
+    const o = overview(dark);
+    put(`banner/baseup-overview-${name}.svg`, o);
+    put(`banner/baseup-overview-${name}.png`, await rasterize(o, 2560, 1240));
+  }
 
   // Repository: avatar & favicon
   put("repo/baseup-avatar-500.png", await logoPng(500));

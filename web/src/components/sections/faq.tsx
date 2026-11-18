@@ -9,7 +9,7 @@ const QA = [
     a: "Nothing. The source is MIT-licensed, so you can read it, change it, and run it at work without asking anyone.",
   },
   {
-    q: "Does my data go through basement works?",
+    q: "Does my data go through Basement Works?",
     a: "No. Baseup has no server of its own. Files go straight from your machine to the targets you pick. Connection passwords are stored on that machine, encrypted with AES-256-GCM, and never sent to the app's UI. The only other outbound request is the update check, and you can turn it off.",
   },
   {

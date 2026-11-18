@@ -1,6 +1,6 @@
 # Baseup — situs web
 
-Situs produk Baseup (basement works). Next.js 16 (App Router, Cache Components), Tailwind v4, shadcn/ui, Motion, Lenis, dan Vercel Analytics.
+Situs produk Baseup (Basement Works). Next.js 16 (App Router, Cache Components), Tailwind v4, shadcn/ui, Motion, Lenis, dan Vercel Analytics.
 
 ## Menjalankan
 

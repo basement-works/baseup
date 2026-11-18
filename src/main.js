@@ -1,5 +1,5 @@
 "use strict";
-// Baseup by basement — titik masuk proses utama Electron.
+// Baseup by Basement Works — titik masuk proses utama Electron.
 //   --agent  : mode headless untuk Service Windows (tanpa jendela)
 //   --hidden : mulai tersembunyi di tray (autostart saat login)
 // Bagian-bagiannya ada di src/main/: window, tray, lock, notifications, ipc/.

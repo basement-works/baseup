@@ -1,6 +1,23 @@
-# Baseup — by basement.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner/baseup-readme-banner-dark.png">
+  <img src="assets/brand/banner/baseup-readme-banner-light.png" alt="Baseup — backup otomatis untuk database dan folder">
+</picture>
+
+<p align="center">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1d1f23?style=flat-square">
+  <img alt="Versi" src="https://img.shields.io/github/package-json/v/kodefess/baseup?style=flat-square&color=ff5a1f&label=versi">
+  <img alt="Lisensi" src="https://img.shields.io/badge/lisensi-MIT-1d1f23?style=flat-square">
+  <img alt="Electron" src="https://img.shields.io/badge/Electron-44-1d1f23?style=flat-square&logo=electron&logoColor=eceae6">
+</p>
+
+# Baseup — by Basement Works
 
 Aplikasi desktop Windows untuk **backup otomatis database dan folder sistem** dalam satu tempat.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner/baseup-overview-dark.png">
+  <img src="assets/brand/banner/baseup-overview-light.png" alt="Alur Baseup: database (MySQL, MariaDB, PostgreSQL, SQLite) dan folder dibackup terjadwal, terenkripsi AES-256, dan terverifikasi, lalu disimpan ke komputer ini, network share SMB, SFTP/SSH, atau cloud (S3, Google Drive, OneDrive)">
+</picture>
 
 **Backup Database** → file `.sql` lengkap (struktur + data + view + trigger + procedure/function + event)
 

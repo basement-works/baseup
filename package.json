@@ -2,10 +2,10 @@
   "name": "Baseup",
   "productName": "Baseup",
   "version": "1.8.2",
-  "description": "Baseup by basement. - backup otomatis database & folder ke komputer, server (SMB/SFTP), atau cloud S3",
+  "description": "Baseup by Basement Works - backup otomatis database & folder ke komputer, server (SMB/SFTP), atau cloud S3",
   "main": "src/main.js",
   "repository": "github:kodefess/baseup",
-  "author": "basement.",
+  "author": "Basement Works",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -29,7 +29,7 @@
   "build": {
     "appId": "com.basement.baseup",
     "productName": "Baseup",
-    "copyright": "© basement.",
+    "copyright": "© Basement Works",
     "directories": {
       "output": "release"
     },
@@ -62,7 +62,7 @@
       "perMachine": true,
       "createDesktopShortcut": true,
       "shortcutName": "Baseup",
-      "uninstallDisplayName": "Baseup by basement.",
+      "uninstallDisplayName": "Baseup by Basement Works",
       "installerLanguages": [
         "id_ID"
       ],

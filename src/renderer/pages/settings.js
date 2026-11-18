@@ -116,7 +116,7 @@ function pageSettings() {
     <div class="card set"><div class="card-b">
       <h3>Tentang</h3>
       ${updateRows(s)}
-      <div class="opt"><div class="grow"><div class="t">Data aplikasi</div><div class="s">Dibuat oleh <b>basement.</b> · <span class="mono sel">${esc(S.snap.dataDir)}</span></div></div>
+      <div class="opt"><div class="grow"><div class="t">Data aplikasi</div><div class="s">Dibuat oleh <b>Basement Works</b> · <span class="mono sel">${esc(S.snap.dataDir)}</span></div></div>
         <button class="btn sm" data-act="open-path" data-path="${esc(S.snap.dataDir)}">Buka folder data</button></div>
       <div class="opt"><div class="grow"><div class="t">Tur pengenalan</div><div class="s">Penjelasan singkat fungsi setiap menu dan langkah pemakaiannya.</div></div>
         <button class="btn sm" data-act="tour">${I("compass", "xs")}Mulai tur</button></div>

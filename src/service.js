@@ -121,7 +121,7 @@ $action = New-ScheduledTaskAction -Execute ${q(exe)} -Argument ${q(argStr)} -Wor
 $trigger = New-ScheduledTaskTrigger -AtStartup
 $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskPath ${q(TASK_PATH)} -TaskName ${q(TASK_NAME)} -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Baseup by basement. - backup otomatis di latar belakang' -Force | Out-Null
+Register-ScheduledTask -TaskPath ${q(TASK_PATH)} -TaskName ${q(TASK_NAME)} -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Baseup by Basement Works - backup otomatis di latar belakang' -Force | Out-Null
 # izinkan user biasa membaca status task (agar aplikasi bisa mendeteksinya)
 try {
   $svc = New-Object -ComObject Schedule.Service; $svc.Connect()

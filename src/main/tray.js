@@ -13,7 +13,7 @@ let tray = null;
 
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(ASSETS, "tray.png")));
-  tray.setToolTip("Baseup — backup otomatis by basement.");
+  tray.setToolTip("Baseup — backup otomatis by Basement Works");
   tray.on("click", showWindow);
   updateTrayMenu();
 }

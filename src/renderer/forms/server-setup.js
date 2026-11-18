@@ -26,7 +26,7 @@ const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;
 function serverScript(o, host) {
   return [
     "# ============================================================",
-    "#  Baseup by basement. - Siapkan server untuk menerima backup",
+    "#  Baseup by Basement Works - Siapkan server untuk menerima backup",
     `#  Jalankan di SERVER ${host} lewat PowerShell "Run as administrator".`,
     "# ============================================================",
     "$ErrorActionPreference = 'Stop'",

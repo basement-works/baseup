@@ -65,7 +65,7 @@ export async function renderOg() {
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <div style={{ fontSize: 34, fontWeight: 600, color: FG, letterSpacing: -1 }}>Baseup</div>
-              <div style={{ ...label, fontSize: 15, color: DIM }}>by basement works</div>
+              <div style={{ ...label, fontSize: 15, color: DIM }}>by Basement Works</div>
             </div>
           </div>
 

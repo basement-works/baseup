@@ -17,6 +17,7 @@ Perintah itu juga memperbarui ikon aplikasi (`assets/icon.ico`, `icon.png`, `tra
 | `lockup/` | `baseup-lockup-for-{dark,light}-bg.*` | Simbol + tulisan Baseup, latar transparan |
 | `lockup/` | `baseup-wordmark-for-{dark,light}-bg.svg` | Tulisan Baseup saja |
 | `banner/` | `baseup-readme-banner-{dark,light}.*` | Banner atas README (1280×320, PNG 2×) |
+| `banner/` | `baseup-overview-{dark,light}.*` | Ilustrasi alur kerja di README (1280×620, PNG 2×) |
 | `banner/` | `baseup-social-preview.*` | Social preview repository (1280×640) |
 | `repo/` | `baseup-avatar-500.png` | Avatar repository / organisasi |
 | `repo/` | `favicon.ico`, `favicon-32.png`, `apple-touch-icon-180.png` | Favicon situs |
