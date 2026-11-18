@@ -4,22 +4,45 @@
 </picture>
 
 <p align="center">
-  <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1d1f23?style=flat-square">
-  <img alt="Versi" src="https://img.shields.io/github/package-json/v/kodefess/baseup?style=flat-square&color=ff5a1f&label=versi">
-  <img alt="Lisensi" src="https://img.shields.io/badge/lisensi-MIT-1d1f23?style=flat-square">
-  <img alt="Electron" src="https://img.shields.io/badge/Electron-44-1d1f23?style=flat-square&logo=electron&logoColor=eceae6">
+  Aplikasi desktop Windows untuk <b>backup otomatis database dan folder</b> dalam satu tempat.<br>
+  <sub>dibuat oleh <b>Basement Works</b></sub>
 </p>
 
-# Baseup — by Basement Works
+<p align="center">
+  <img alt="Windows 10 | 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1d1f23?style=flat-square">
+  <img alt="Versi 1.8.2" src="https://img.shields.io/badge/versi-1.8.2-ff5a1f?style=flat-square">
+  <img alt="Electron 44" src="https://img.shields.io/badge/Electron-44-1d1f23?style=flat-square">
+  <img alt="Lisensi MIT" src="https://img.shields.io/badge/lisensi-MIT-1d1f23?style=flat-square">
+</p>
 
-Aplikasi desktop Windows untuk **backup otomatis database dan folder sistem** dalam satu tempat.
+<p align="center">
+  <a href="#cara-kerja">Cara kerja</a> ·
+  <a href="#fitur">Fitur</a> ·
+  <a href="#menjalankan">Menjalankan</a> ·
+  <a href="#backup-tetap-berjalan-saat-aplikasi-ditutup">Mode latar belakang</a> ·
+  <a href="#merilis-update">Merilis update</a> ·
+  <a href="#struktur-kode">Struktur kode</a>
+</p>
+
+## Sekilas
+
+- **Database & folder** — MySQL/MariaDB, PostgreSQL, SQLite, dan folder apa pun (ZIP bertanggal atau mirror 1:1).
+- **Simpan di mana saja** — komputer ini, network share (SMB), SFTP/SSH, S3-compatible, Google Drive, OneDrive.
+- **Aman** — enkripsi AES-256 (bisa dibuka 7-Zip/WinRAR), verifikasi setiap backup, restore satu klik.
+- **Jalan sendiri** — jadwal fleksibel, retensi otomatis, coba ulang, notifikasi, dan bisa berjalan sebagai Service Windows.
+
+## Cara kerja
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner/baseup-overview-dark.png">
   <img src="assets/brand/banner/baseup-overview-light.png" alt="Alur Baseup: database (MySQL, MariaDB, PostgreSQL, SQLite) dan folder dibackup terjadwal, terenkripsi AES-256, dan terverifikasi, lalu disimpan ke komputer ini, network share SMB, SFTP/SSH, atau cloud (S3, Google Drive, OneDrive)">
 </picture>
 
-**Backup Database** → file `.sql` lengkap (struktur + data + view + trigger + procedure/function + event)
+## Fitur
+
+### 1 · Sumber backup
+
+**Database** → file `.sql` lengkap (struktur + data + view + trigger + procedure/function + event)
 
 | Database | Engine |
 |---|---|
@@ -27,14 +50,20 @@ Aplikasi desktop Windows untuk **backup otomatis database dan folder sistem** da
 | PostgreSQL | `pg_dump` (format plain SQL) |
 | SQLite | Bawaan (`node:sqlite`), aman untuk mode WAL; satu file atau satu folder berisi banyak file `.db` |
 
-**Backup Folder & File** → misalnya `C:\xampp\htdocs\app`, folder dokumen, atau konfigurasi server
+Bisa satu, beberapa, atau **semua database** (database baru ikut otomatis).
 
-- **Arsip ZIP bertanggal**: satu `.zip` per backup (ZIP64, nama UTF-8), dengan retensi N versi.
-- **Mirror**: salinan 1:1 yang selalu terbaru. Hanya file yang berubah yang disalin, dan file yang dihapus di sumber bisa ikut dihapus.
-- **Pengecualian**: pola seperti `node_modules`, `*.log`, `storage/cache`.
-- **File terkunci**: file yang sedang dipakai program lain dilewati dan dicatat sebagai peringatan, bukan menggagalkan seluruh backup.
+**Folder & file** → misalnya `C:\xampp\htdocs\app`, folder dokumen, atau konfigurasi server
 
-**Lokasi simpan** → hasil backup bisa disimpan ke komputer ini maupun ke server/cloud, dengan **penjelajah folder** di dalam aplikasi
+| Mode | Hasil |
+|---|---|
+| **Arsip ZIP** | satu `.zip` bertanggal per backup (ZIP64, nama UTF-8), dengan retensi N versi |
+| **Mirror** | salinan 1:1 yang selalu terbaru; hanya file yang berubah yang disalin, file yang dihapus di sumber bisa ikut dihapus |
+
+Pola pengecualian seperti `node_modules`, `*.log`, `storage/cache` didukung. File yang sedang dikunci program lain dilewati dan dicatat sebagai peringatan, bukan menggagalkan seluruh backup.
+
+### 2 · Lokasi simpan
+
+Dilengkapi **penjelajah folder** di dalam aplikasi, termasuk membuat folder baru.
 
 | Tipe | Untuk | Yang bisa dijelajahi |
 |---|---|---|
@@ -42,28 +71,41 @@ Aplikasi desktop Windows untuk **backup otomatis database dan folder sistem** da
 | Network share (SMB) | server Windows / NAS di kantor | partisi server (`C$`, `D$`) & share, dengan username/password server |
 | SFTP / SSH | server Linux, Windows OpenSSH, VPS | folder di server (password atau private key) |
 | S3 / Cloud | AWS S3, Cloudflare R2, MinIO, Wasabi, Backblaze B2, DO Spaces | bucket & folder |
+| Google Drive / OneDrive | akun pribadi atau kantor | folder di drive |
 
-- **Folder baru**: bisa dibuat langsung dari penjelajah folder.
+<details>
+<summary>Catatan lokasi simpan</summary>
+
 - **SFTP/S3**: backup ditulis dulu ke staging lokal lalu diunggah. File besar memakai multipart upload, dan retensi juga berjalan di server/cloud.
 - **Google Drive & OneDrive**: login akun lewat browser (OAuth + PKCE), upload bertahap per 10 MB, retensi, dan cek kuota. Butuh Client ID aplikasi OAuth milik Anda (Google Cloud Console / Azure App registrations).
 - **Mode mirror**: hanya untuk komputer ini dan Network share. SFTP, S3, Google Drive, dan OneDrive memakai Arsip ZIP.
 
-**Lainnya**
-- **Jadwal**: sekali, interval (menit/jam/hari), harian (beberapa jam per hari), mingguan, bulanan, plus tanggal mulai berlaku dan pratinjau 5 jadwal berikutnya.
-- **Single & multi database**: satu, beberapa, atau "semua database" (database baru ikut otomatis).
-- **Retensi otomatis**: N backup terakhir atau N hari.
-- **Verifikasi backup**: hasil dibaca ulang dari lokasi simpan; setiap entri ZIP dicek CRC-nya dan dump SQL harus lengkap sampai penanda akhir. Bisa diverifikasi ulang dari Riwayat.
-- **Restore satu klik**: dari Riwayat, kembalikan backup ke database baru (disarankan) atau timpa database asli (Baseup membuat backup pengaman lebih dulu). Arsip folder bisa diekstrak ke folder baru atau ke lokasi asli. File di SFTP/S3/Google Drive/OneDrive diunduh otomatis.
-- **Enkripsi AES-256**: file backup menjadi ZIP berpassword standar WinZip AES, jadi bisa dibuka dengan 7-Zip atau WinRAR tanpa Baseup. Password disimpan terenkripsi dan tidak pernah dikirim ke tampilan.
-- **Coba ulang otomatis**: backup gagal dicoba lagi 0–5 kali dengan jeda yang bisa diatur.
-- **Peringatan**: jadwal terlewat (komputer/aplikasi mati), backup tertinggal (berhasil terakhir terlalu lama), dan disk/kuota cloud hampir penuh.
-- **Notifikasi**:
-  - Notifikasi Windows dan pusat notifikasi (ikon lonceng) untuk backup berhasil, gagal, atau sebagian.
-  - **Pemeriksaan berkala** koneksi database dan folder sumber/tujuan, dengan pemberitahuan saat bermasalah dan saat pulih.
-- **Riwayat lengkap**: per item, lokasi file, ukuran, durasi, dan file yang dilewati.
-- **Password aplikasi**: layar kunci saat Baseup dibuka, saat dibuka lagi dari tray, dan saat Windows dikunci. Backup terjadwal tetap berjalan.
+</details>
+
+### 3 · Keamanan & pemulihan
+
+| | |
+|---|---|
+| **Enkripsi AES-256** | File backup menjadi ZIP berpassword standar WinZip AES, bisa dibuka dengan 7-Zip atau WinRAR tanpa Baseup. Password disimpan terenkripsi dan tidak pernah dikirim ke tampilan. |
+| **Verifikasi backup** | Hasil dibaca ulang dari lokasi simpan; setiap entri ZIP dicek CRC-nya dan dump SQL harus lengkap sampai penanda akhir. Bisa diverifikasi ulang dari Riwayat. |
+| **Restore satu klik** | Dari Riwayat, kembalikan ke database baru (disarankan) atau timpa database asli (Baseup membuat backup pengaman lebih dulu). Arsip folder bisa diekstrak ke folder baru atau ke lokasi asli. File di SFTP/S3/Google Drive/OneDrive diunduh otomatis. |
+| **Password aplikasi** | Layar kunci saat Baseup dibuka, dibuka lagi dari tray, dan saat Windows dikunci. Backup terjadwal tetap berjalan. |
+
+### 4 · Otomatis & terpantau
+
+| | |
+|---|---|
+| **Jadwal** | Sekali, interval (menit/jam/hari), harian (beberapa jam per hari), mingguan, bulanan, plus tanggal mulai berlaku dan pratinjau 5 jadwal berikutnya. |
+| **Retensi** | N backup terakhir atau N hari. |
+| **Coba ulang** | Backup gagal dicoba lagi 0–5 kali dengan jeda yang bisa diatur. |
+| **Peringatan** | Jadwal terlewat (komputer/aplikasi mati), backup tertinggal (berhasil terakhir terlalu lama), dan disk/kuota cloud hampir penuh. |
+| **Notifikasi** | Notifikasi Windows dan pusat notifikasi (ikon lonceng) untuk backup berhasil, gagal, atau sebagian, plus pemeriksaan berkala koneksi database dan folder sumber/tujuan (diberi tahu saat bermasalah dan saat pulih). |
+| **Riwayat** | Per item: lokasi file, ukuran, durasi, dan file yang dilewati. |
+
+### 5 · Tampilan
+
 - **Tur pengenalan & Mulai cepat**: saat pertama dibuka, tur beranimasi menyorot setiap menu beserta fungsi dan langkah pemakaiannya (bisa dibuka lagi lewat tombol **?**). Checklist di Ringkasan memandu sampai backup pertama berhasil.
-- **Tampilan**: tema terang/gelap dengan font Geist & Geist Mono (offline).
+- **Tema terang/gelap** dengan font Geist & Geist Mono (offline).
 
 ## Menjalankan
 
@@ -72,17 +114,12 @@ pnpm install
 pnpm start
 ```
 
-Membuat installer (hasil di `release/`):
-
-```bash
-pnpm dist
-```
-
-Membuat ulang logo, ikon, dan seluruh brand kit (lihat [assets/brand](assets/brand/README.md)):
-
-```bash
-pnpm brand
-```
+| Perintah | Fungsi |
+|---|---|
+| `pnpm dist` | Membuat installer (hasil di `release/`) |
+| `pnpm brand` | Membuat ulang logo, ikon, banner, dan seluruh brand kit (lihat [assets/brand](assets/brand/README.md)) |
+| `pnpm test` | Uji unit & integrasi |
+| `pnpm test:ui` | Uji asap tampilan |
 
 ## Backup tetap berjalan saat aplikasi ditutup
 
@@ -132,6 +169,9 @@ Catatan rilis untuk sumber URL/folder bisa ditambahkan di `latest.yml` sebagai b
 
 ## Struktur kode
 
+<details>
+<summary>Lihat struktur folder</summary>
+
 ```
 src/
   main.js                 titik masuk Electron: --agent, single instance, siklus hidup
@@ -168,6 +208,8 @@ src/
 test/                     uji otomatis (node:test) + ui/smoke.js (uji asap tampilan)
 assets/                   logo.svg, ikon, font Geist (OFL), brand/ (logo, banner, aset repository)
 ```
+
+</details>
 
 Menambah aksi tombol: beri elemen `data-act="nama-aksi"` lalu daftarkan di file halamannya dengan `Object.assign(ACTIONS, { "nama-aksi"(el) { ... } })`. Menambah handler IPC: tambahkan fungsi di modul `src/main/ipc/` yang sesuai; nama otomatis tersedia sebagai `window.api.nama()`.
 
