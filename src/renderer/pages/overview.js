@@ -16,16 +16,16 @@ function pageOverview() {
 
   let html = head(
     "Ringkasan",
-    "Status semua backup database dan folder Anda.",
+    "Semua backup kamu, sekali lihat.",
     `<button class="btn" data-act="new-files">${I("folder", "s")}Backup folder</button><button class="btn pri" data-act="new-db">${I("plus", "s")}Backup database</button>`,
   );
 
   if (!engineLock()) {
-    html += `<div class="callout warn">${I("alert")}<div class="grow"><b>Scheduler tidak aktif.</b> Backup terjadwal tidak akan berjalan sampai Baseup atau Service Windows aktif.</div><button class="btn xs" data-act="nav" data-id="settings">Atur layanan</button></div>`;
+    html += `<div class="callout warn">${I("alert")}<div class="grow"><b>Scheduler mati.</b> Tidak ada jadwal yang jalan sampai Baseup atau Service Windows aktif lagi.</div><button class="btn xs" data-act="nav" data-id="settings">Atur layanan</button></div>`;
   }
   const probs = healthProblems();
   if (probs.length) {
-    html += `<div class="callout bad">${I("alert")}<div class="grow"><b>${probs.length} masalah terdeteksi</b>
+    html += `<div class="callout bad">${I("alert")}<div class="grow"><b>${probs.length} hal butuh perhatian</b>
       <ul>${probs.slice(0, 5).map((p) => `<li><span class="muted">${esc(p.label)}:</span> ${esc(p.error)}</li>`).join("")}</ul></div>
       <button class="btn xs" data-act="check-health">${I("refresh", "xs")}Periksa ulang</button></div>`;
   }
@@ -55,7 +55,7 @@ function pageOverview() {
         </div>`,
         )
         .join("")
-    : `<div class="empty sm"><p>Belum ada jadwal aktif.</p></div>`;
+    : `<div class="empty sm"><p>Belum ada jadwal yang jalan.</p></div>`;
 
   const recent = S.history.slice(0, 6);
   const act = recent.length
@@ -69,7 +69,7 @@ function pageOverview() {
         </div>`,
         )
         .join("")
-    : `<div class="empty sm"><p>Riwayat backup akan muncul di sini.</p></div>`;
+    : `<div class="empty sm"><p>Backup pertamamu bakal muncul di sini.</p></div>`;
 
   html += `<div class="grid2" style="margin-bottom:16px">
     <div class="card"><div class="card-h"><h3>Berikutnya</h3><button class="btn xs ghost" data-act="nav" data-id="db">Semua jadwal ${I("right", "xs")}</button></div><div class="list">${up}</div></div>
@@ -86,16 +86,16 @@ function quickStart() {
   const first = jobs.find((j) => j.enabled) || jobs[0];
   const items = [
     { t: "Tambah sumber data", s: "Koneksi database, atau langsung backup folder", done: c.connections.length > 0 || jobs.some(isFiles), cta: `<button class="btn xs pri" data-act="new-conn">${I("plus", "xs")}Tambah koneksi</button>` },
-    { t: "Pilih lokasi simpan", s: "Bawaannya komputer ini; bisa server kantor atau cloud", done: (c.targets || []).length > 0 || jobs.length > 0, cta: `<button class="btn xs pri" data-act="nav" data-id="targets">Atur lokasi</button>` },
+    { t: "Pilih lokasi simpan", s: "Bawaannya komputer ini. Bisa juga server kantor atau cloud", done: (c.targets || []).length > 0 || jobs.length > 0, cta: `<button class="btn xs pri" data-act="nav" data-id="targets">Atur lokasi</button>` },
     { t: "Buat jadwal backup", s: "Harian, mingguan, bulanan, atau interval", done: jobs.length > 0, cta: `<button class="btn xs pri" data-act="new-db">${I("db", "xs")}Database</button><button class="btn xs" data-act="new-files">${I("folder", "xs")}Folder</button>` },
-    { t: "Backup pertama berhasil", s: "Jalankan sekarang untuk memastikan semuanya beres", done: S.history.some((h) => h.status === "success"), cta: first ? `<button class="btn xs pri" data-act="run-job" data-id="${first.id}">${I("play", "xs")}Jalankan sekarang</button>` : "" },
+    { t: "Backup pertama berhasil", s: "Jalankan sekarang, biar yakin semuanya beres", done: S.history.some((h) => h.status === "success"), cta: first ? `<button class="btn xs pri" data-act="run-job" data-id="${first.id}">${I("play", "xs")}Jalankan sekarang</button>` : "" },
   ];
   const n = items.filter((x) => x.done).length;
   if (n === items.length) return "";
   const cur = items.findIndex((x) => !x.done);
   return `<div class="card onboard" data-key="quickstart">
-    <div class="l"><div class="qs-k">Mulai cepat</div><h2>${n ? "Tinggal sedikit lagi" : "Mulai lindungi data Anda"}</h2>
-      <p>Baseup mem-backup database dan folder secara otomatis sesuai jadwal, lalu menyimpannya ke komputer ini, server, atau cloud.</p>
+    <div class="l"><div class="qs-k">Mulai cepat</div><h2>${n ? "Dikit lagi beres" : "Ayo amankan datamu"}</h2>
+      <p>Empat langkah, kira-kira lima menit. Setelah itu Baseup jalan sendiri.</p>
       <div class="qs-bar"><span style="width:${(n / items.length) * 100}%"></span></div><div class="qs-n">${n} dari ${items.length} langkah selesai</div>
       <div class="ig" style="margin-top:14px"><button class="btn sm" data-act="tour">${I("compass", "xs")}Lihat tur</button><button class="btn sm ghost" data-act="qs-hide">Sembunyikan</button></div></div>
     <div class="r">${items
@@ -139,7 +139,7 @@ function activityCard() {
 Object.assign(ACTIONS, {
   async "qs-hide"() {
     await api.saveSettings({ checklistHidden: true });
-    toast("Checklist disembunyikan. Tur tetap bisa dibuka lewat tombol ? di atas.", "info");
+    toast("Checklist disembunyikan. Tur masih bisa dibuka lewat tombol ?", "info");
     refresh();
   },
   "open-job"(el) {

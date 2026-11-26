@@ -4,7 +4,7 @@
 
 // ====================================================================
 function pageTargets() {
-  let html = head("Lokasi simpan", "Tempat hasil backup disimpan: komputer ini, server di jaringan, server SFTP, atau cloud storage.", `<button class="btn pri" data-act="new-target">${I("plus", "s")}Lokasi baru</button>`);
+  let html = head("Lokasi simpan", "Ke mana backup pergi: komputer ini, server di jaringan, SFTP, atau cloud.", `<button class="btn pri" data-act="new-target">${I("plus", "s")}Lokasi baru</button>`);
   const list = cfg().targets || [];
   const used = (id) => cfg().jobs.filter((j) => (j.targetId || null) === id);
   const row = (t, builtIn) => {

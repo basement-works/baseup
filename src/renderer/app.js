@@ -64,7 +64,9 @@ async function refresh() {
   try {
     S.snap = await api.snapshot();
   } catch (e) {
-    console.error(e);
+    // Polling yang kebetulan jatuh tepat saat aplikasi baru terkunci: bukan error,
+    // tampilan akan dimuat ulang ke layar kunci lewat "lock-changed".
+    if (!/terkunci/i.test(e && e.message)) console.error(e);
     return;
   }
   render();
@@ -104,9 +106,32 @@ function toast(msg, kind = "ok") {
   el.className = `toast ${kind}`;
   el.innerHTML = `${I(kind === "err" ? "alert" : kind === "info" ? "info" : "ok")}<span>${esc(msg)}</span>`;
   $("#toasts").appendChild(el);
-  const life = kind === "err" ? 5000 : 2600;
-  setTimeout(() => el.classList.add("out"), life);
-  setTimeout(() => el.remove(), life + 300);
+  // Waktu tampil dijeda saat kursor di atas toast atau jendela tidak terlihat,
+  // supaya pesan tidak hilang sebelum sempat dibaca.
+  let left = kind === "err" ? 5000 : 2600;
+  let timer = null;
+  let since = 0;
+  const run = () => {
+    if (timer || el.matches(":hover") || document.hidden) return;
+    since = Date.now();
+    timer = setTimeout(() => {
+      el.classList.add("out");
+      el.removeEventListener("mouseenter", pause);
+      document.removeEventListener("visibilitychange", onVis);
+      setTimeout(() => el.remove(), 220);
+    }, left);
+  };
+  const pause = () => {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = null;
+    left = Math.max(1200, left - (Date.now() - since));
+  };
+  const onVis = () => (document.hidden ? pause() : run());
+  el.addEventListener("mouseenter", pause);
+  el.addEventListener("mouseleave", run);
+  document.addEventListener("visibilitychange", onVis);
+  run();
 }
 
 function openPop(anchor, pop) {
@@ -135,7 +160,9 @@ function renderPop() {
   const w = el.offsetWidth;
   const h = el.offsetHeight;
   el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, p.anchor.right - w)) + "px";
-  el.style.top = (p.anchor.bottom + h + 8 > window.innerHeight ? p.anchor.top - h - 6 : p.anchor.bottom + 6) + "px";
+  const up = p.anchor.bottom + h + 8 > window.innerHeight;
+  el.style.top = (up ? p.anchor.top - h - 6 : p.anchor.bottom + 6) + "px";
+  el.dataset.side = up ? "top" : "bottom"; // asal animasi mengikuti tombol pemicu
 }
 document.addEventListener("mousedown", (e) => {
   if (S.pop && !e.target.closest("#pop") && !e.target.closest("[data-pop-anchor]")) closePop();
@@ -165,7 +192,7 @@ function notifHtml() {
           </div>`,
             )
             .join("")
-        : `<div class="empty sm"><div class="art">${I("bell")}</div><h3>Belum ada notifikasi</h3><p>Hasil backup dan masalah koneksi akan muncul di sini.</p></div>`
+        : `<div class="empty sm"><div class="art">${I("bell")}</div><h3>Sepi. Itu kabar baik.</h3><p>Hasil backup dan masalah koneksi bakal muncul di sini.</p></div>`
     }</div></div>`;
 }
 
@@ -291,7 +318,7 @@ const ACTIONS = {
         await refresh();
         if ((S.snap.health || {}).checkedAt !== before) break;
       }
-      toast("Data & status diperbarui");
+      toast("Semua sudah terbaru");
     } finally {
       S.reloading = false;
       render();

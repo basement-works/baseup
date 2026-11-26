@@ -66,7 +66,7 @@ function smbNotice(st) {
   const offline = atRoot && st.entries.filter((e) => e.status === "offline").map((e) => e.name);
   let html = `<div class="br-who">${I("shield", "xs")}Login ke <b>\\\\${esc(String(t.host).replace(/^\\+/, ""))}</b> sebagai <b>${esc(who)}</b><button class="btn xs ghost" data-act="br-edit">Ganti akun</button><button class="btn xs ghost" data-act="br-setup">${I("wrench", "xs")}Siapkan server…</button></div>`;
   if (deniedAdmin) {
-    html += `<div class="callout warn br-callout">${I("alert", "s")}<div class="grow"><b>Partisi ditolak walau akun administrator?</b> Ini pembatasan bawaan Windows: akun administrator <i>lokal</i> yang login lewat jaringan kehilangan hak admin, sehingga partisi (C$, E$, …) ditolak. Solusi yang disarankan: <b>Siapkan server</b> untuk membuat akun & folder share khusus Baseup di partisi yang Anda pilih.</div><button class="btn xs pri" data-act="br-setup">Siapkan server…</button></div>`;
+    html += `<div class="callout warn br-callout">${I("alert", "s")}<div class="grow"><b>Partisi ditolak walau akun administrator?</b> Ini pembatasan bawaan Windows: akun administrator <i>lokal</i> yang login lewat jaringan kehilangan hak admin, sehingga partisi (C$, E$, …) ditolak. Solusi yang disarankan: <b>Siapkan server</b> untuk membuat akun & folder share khusus Baseup di partisi yang kamu pilih.</div><button class="btn xs pri" data-act="br-setup">Siapkan server…</button></div>`;
   }
   if (offline && offline.length) {
     html += `<div class="callout br-callout">${I("info", "s")}<div class="grow">Share <b>${offline.map(esc).join(", ")}</b> tidak bisa dibuka karena drive-nya sedang tidak terpasang atau terlepas di server, bukan karena izin akun.</div></div>`;
@@ -121,7 +121,7 @@ function openBrowser({ targetId = null, path = "", onPick, title = "Pilih folder
                     ${I("right", "xs")}</div>`,
                 )
                 .join("")
-            : `<div class="br-empty"><span class="muted">${st.path ? "Folder ini kosong. Anda bisa memilihnya atau membuat folder baru." : "Tidak ada lokasi yang bisa ditampilkan."}</span></div>`;
+            : `<div class="br-empty"><span class="muted">${st.path ? "Folder ini kosong. Pilih saja, atau buat folder baru." : "Tidak ada lokasi yang bisa ditampilkan."}</span></div>`;
       const newRow =
         st.newFolder !== null
           ? `<div class="br-row new" data-key="__new"><span class="br-ic">${I("folder", "s")}</span><input class="input sm" id="br-new" placeholder="Nama folder baru" value="${esc(st.newFolder)}" data-bind="newFolder" data-enter="br-create"/><button class="btn xs pri" data-act="br-create">Buat</button><button class="btn xs ghost" data-act="br-new-cancel">Batal</button></div>`

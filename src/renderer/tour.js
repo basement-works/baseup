@@ -12,63 +12,63 @@ const TOUR_STEPS = [
     page: "overview",
     icon: "home",
     title: "Ringkasan",
-    body: "Pusat pantauan: jadwal berikutnya, backup yang sedang berjalan, dan masalah yang perlu perhatian.",
-    how: ["Lihat apakah semua jadwal aktif dan sehat", "Klik peringatan merah untuk melihat penyebabnya"],
+    body: "Pusat kendali. Jadwal berikutnya, backup yang lagi jalan, dan apa pun yang butuh perhatianmu.",
+    how: ["Pastikan semua jadwal masih hijau", "Ada yang merah? Klik untuk lihat penyebabnya"],
   },
   {
     sel: '#nav [data-id="connections"]',
     page: "connections",
     icon: "plug",
     title: "Sumber database",
-    body: "Daftarkan database yang ingin diamankan: MySQL, MariaDB, PostgreSQL, atau file SQLite.",
-    how: ["Klik Koneksi baru", "Isi host, user, dan password (atau pilih file SQLite)", "Tekan Tes koneksi, lalu Simpan"],
+    body: "Daftarkan database yang mau diamankan: MySQL, MariaDB, PostgreSQL, atau SQLite.",
+    how: ["Klik Koneksi baru", "Isi host, user, password (atau pilih file SQLite)", "Tes koneksi, lalu Simpan"],
   },
   {
     sel: '#nav [data-id="targets"]',
     page: "targets",
     icon: "hdd",
     title: "Lokasi simpan",
-    body: "Tempat hasil backup disimpan. Bawaannya komputer ini; bisa juga server kantor, SFTP, S3, Google Drive, atau OneDrive.",
-    how: ["Klik Lokasi baru dan pilih jenisnya", "Untuk Google Drive / OneDrive, klik Hubungkan akun", "Jelajahi folder tujuan dari wizard jadwal"],
+    body: "Tujuan akhir backup. Bawaannya komputer ini, tapi bisa juga server kantor, SFTP, S3, Google Drive, atau OneDrive.",
+    how: ["Klik Lokasi baru, pilih jenisnya", "Google Drive / OneDrive? Klik Hubungkan akun", "Pilih folder tujuan langsung dari wizard jadwal"],
   },
   {
     sel: '#nav [data-id="db"]',
     page: "db",
     icon: "db",
     title: "Backup database",
-    body: "Buat jadwal backup otomatis ke file .sql lengkap (struktur + data), untuk satu atau banyak database sekaligus.",
-    how: ["Klik Jadwal baru", "Pilih koneksi dan database", "Atur jadwal (harian, mingguan, interval…)", "Pilih lokasi simpan, retensi, dan Simpan"],
+    body: "Jadwal otomatis yang menghasilkan file .sql utuh, struktur plus data. Satu database atau semuanya sekaligus.",
+    how: ["Klik Jadwal baru", "Pilih koneksi dan database", "Atur jadwal: harian, mingguan, interval…", "Pilih lokasi simpan & retensi, lalu Simpan"],
   },
   {
     sel: '#nav [data-id="files"]',
     page: "files",
     icon: "folder",
     title: "Backup folder & file",
-    body: "Amankan folder aplikasi, misalnya htdocs XAMPP atau folder upload, sebagai arsip ZIP bertanggal atau mirror.",
-    how: ["Klik Jadwal baru", "Tambahkan folder sumber dan pengecualian", "Pilih Arsip ZIP atau Mirror, lalu atur jadwal"],
+    body: "Amankan folder aplikasi seperti htdocs XAMPP atau folder upload. Jadi arsip ZIP bertanggal, atau mirror 1:1.",
+    how: ["Klik Jadwal baru", "Tambah folder sumber dan pengecualian", "Pilih Arsip ZIP atau Mirror, lalu atur jadwal"],
   },
   {
     sel: '#nav [data-id="history"]',
     page: "history",
     icon: "history",
     title: "Riwayat",
-    body: "Setiap backup tercatat: lokasi file, ukuran, durasi, hasil verifikasi, dan penyebab bila gagal.",
-    how: ["Klik baris untuk melihat detail per database / folder", "Gunakan Verifikasi untuk memeriksa ulang file lama"],
+    body: "Semua backup tercatat: lokasi file, ukuran, durasi, hasil verifikasi, dan alasannya kalau gagal.",
+    how: ["Klik baris untuk detail per database / folder", "Pakai Verifikasi untuk memeriksa ulang file lama"],
   },
   {
     sel: "#topbar .bell",
     icon: "bell",
     title: "Notifikasi",
-    body: "Kabar backup berhasil atau gagal, koneksi terputus, jadwal terlewat, dan disk yang hampir penuh.",
-    how: ["Klik lonceng untuk melihat semua kabar", "Atur jenis notifikasi Windows di Pengaturan"],
+    body: "Kabar baik dan kabar buruk: backup sukses atau gagal, koneksi putus, jadwal terlewat, disk hampir penuh.",
+    how: ["Klik lonceng untuk lihat semuanya", "Atur notifikasi Windows di Pengaturan"],
   },
   {
     sel: "#side-foot .nav button",
     page: "settings",
     icon: "settings",
     title: "Pengaturan",
-    body: "Atur cara Baseup berjalan: di tray atau sebagai Service Windows (tetap jalan tanpa login), password aplikasi, dan tema.",
-    how: ["Pasang Service Windows untuk server", "Buat password agar aplikasi terkunci saat dibuka"],
+    body: "Atur cara Baseup bekerja: di tray atau sebagai Service Windows (jalan tanpa login), password aplikasi, dan tema.",
+    how: ["Di server? Pasang Service Windows", "Pasang password supaya aplikasi terkunci saat dibuka"],
   },
   { kind: "finish" },
 ];
@@ -154,15 +154,15 @@ const Tour = {
     if (st.kind === "welcome") {
       return `
         ${Tour.art()}
-        <h2>Selamat datang di Baseup</h2>
-        <p>Baseup mem-backup database dan folder Anda secara otomatis sesuai jadwal, lalu menyimpannya ke komputer ini, server kantor, atau cloud. Tur singkat ini menunjukkan fungsi setiap menu dan cara memakainya.</p>
-        <div class="tour-flow"><span>${I("db", "s")}Pilih sumber</span>${I("right", "xs")}<span>${I("clock", "s")}Atur jadwal</span>${I("right", "xs")}<span>${I("hdd", "s")}Tersimpan aman</span></div>
+        <h2>Kenalan dulu sama Baseup</h2>
+        <p>Baseup mem-backup database dan folder sesuai jadwal, lalu menyimpannya di komputer ini, server kantor, atau cloud. Tur ini cuma satu menit.</p>
+        <div class="tour-flow"><span>${I("db", "s")}Pilih sumber</span>${I("right", "xs")}<span>${I("clock", "s")}Atur jadwal</span>${I("right", "xs")}<span>${I("hdd", "s")}Beres</span></div>
         <div class="tour-f c"><button class="btn ghost" data-tour="skip">Lewati</button><button class="btn pri" data-tour="next">Mulai tur${I("right", "xs")}</button></div>`;
     }
     return `
       <div class="tour-done">${I("check")}</div>
-      <h2>Siap dipakai</h2>
-      <p>Mulailah dengan menambahkan sumber yang ingin diamankan. Checklist <b>Mulai cepat</b> di Ringkasan memandu sampai backup pertama berhasil. Tur ini bisa dibuka lagi lewat tombol <b>?</b> di kanan atas.</p>
+      <h2>Siap tempur.</h2>
+      <p>Mulai dari sumber yang mau diamankan. Checklist <b>Mulai cepat</b> di Ringkasan menemanimu sampai backup pertama sukses. Lupa sesuatu? Tombol <b>?</b> di kanan atas membuka tur ini lagi.</p>
       <div class="tour-f c"><button class="btn ghost" data-tour="end">Nanti saja</button>
         <button class="btn" data-tour="files">${I("folder", "s")}Backup folder</button>
         <button class="btn pri" data-tour="db">${I("db", "s")}Backup database</button></div>`;

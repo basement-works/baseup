@@ -38,7 +38,7 @@ function pageSettings() {
   const trayBtn = svcInstalled ? `<button class="btn sm" data-act="svc-uninstall">${I("layers", "xs")}Beralih ke mode tray</button>` : "";
 
   return (
-    head("Pengaturan", "Atur cara Baseup berjalan, notifikasi, dan tampilan.") +
+    head("Pengaturan", "Cara Baseup bekerja, kapan ia bersuara, dan tampilannya.") +
     `<div class="card set"><div class="card-b">
       <h3>Layanan latar belakang</h3>
       <p class="d">Scheduler berjalan terpisah dari jendela, jadi menutup jendela tidak menghentikan backup. Hanya satu mode yang aktif pada satu waktu.</p>
@@ -49,7 +49,7 @@ function pageSettings() {
           <p>Berjalan sejak komputer menyala, tanpa login, walau aplikasi ditutup. Cocok untuk server.</p>${svcBtns}</div>
       </div>
       ${agentOn ? `<div class="callout info" style="margin-bottom:12px">${I("info", "s")}<div class="grow">Service berjalan sebagai akun <b>SYSTEM</b>. Untuk menyimpan ke folder di server lain, gunakan <b>Lokasi simpan</b> tipe Network share dengan username & password server.</div></div>` : ""}
-      ${opt("startWithWindows", "Jalankan saat Windows login", "Baseup aktif di system tray setiap kali Anda masuk.", s.startWithWindows)}
+      ${opt("startWithWindows", "Jalankan saat Windows login", "Baseup langsung siaga di tray setiap kali kamu login.", s.startWithWindows)}
       ${opt("closeToTray", "Tombol × menyembunyikan ke tray", "Matikan jika ingin × benar-benar keluar (jadwal berhenti, kecuali service terpasang).", s.closeToTray)}
       ${opt("catchUpMissed", "Jalankan backup yang terlewat", "Jika komputer mati saat jadwal tiba, backup dijalankan begitu Baseup aktif kembali.", s.catchUpMissed)}
     </div></div>
@@ -149,7 +149,7 @@ function updateRows(s) {
   return `
     <div class="opt upd-row"><div class="upd-logo"><img src="../../assets/logo.svg" alt=""/></div>
       <div class="grow"><div class="t">Baseup <span class="muted num">v${esc(S.snap.version)}</span></div><div class="s">${status}</div></div>${btn}</div>
-    ${opt("autoUpdateCheck", "Periksa update otomatis", "Saat Baseup dibuka dan setiap 12 jam. Update hanya dipasang setelah Anda setuju.", s.autoUpdateCheck !== false)}
+    ${opt("autoUpdateCheck", "Periksa update otomatis", "Saat Baseup dibuka dan tiap 12 jam. Tidak ada yang dipasang tanpa izinmu.", s.autoUpdateCheck !== false)}
     <div class="field" style="margin:10px 0 4px"><label>Sumber update</label>
       <input class="input mono" data-act="set-update-source" value="${esc(s.updateSource || "")}" placeholder="${esc(u.source || "github:pemilik/repo")}"/>
       <div class="hint">Kosongkan untuk memakai bawaan. Bisa <span class="mono">github:pemilik/repo</span>, URL folder berisi <span class="mono">latest.yml</span>, atau folder jaringan seperti <span class="mono">\\\\server\\update</span>.</div></div>`;

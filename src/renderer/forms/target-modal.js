@@ -171,7 +171,7 @@ function openTargetModal(existing, onSaved) {
       async "tg-save"() {
         const d = st.d;
         if (CLOUD_TYPES.includes(d.type)) {
-          if (!d.authId && !(existing && existing.has_refreshToken)) return toast("Hubungkan akun terlebih dahulu.", "err");
+          if (!d.authId && !(existing && existing.has_refreshToken)) return toast("Hubungkan akun dulu.", "err");
         } else {
           const need = d.type === "s3" ? d.accessKey : d.host;
           if (!String(need || "").trim()) return toast(d.type === "s3" ? "Access key wajib diisi." : "Host/server wajib diisi.", "err");

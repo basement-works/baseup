@@ -47,7 +47,11 @@ function showLock(st) {
     }
     input.value = "";
     input.focus();
+    // Geleng singkat: umpan balik "salah" yang terasa tanpa harus membaca teks
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      input.animate([{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(0)" }], { duration: 320, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+    }
     if (r.waitMs) hold(r.waitMs);
-    else err.textContent = "Password salah.";
+    else err.textContent = "Password salah. Coba lagi.";
   });
 }

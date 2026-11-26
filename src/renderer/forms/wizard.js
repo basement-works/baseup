@@ -133,7 +133,7 @@ function makeWizard({ title, steps, state, onSave, extraActions }) {
           toast(st.isNew ? "Jadwal backup dibuat" : "Perubahan disimpan");
           if (st.runNow) {
             await api.runJob(saved.id);
-            toast("Backup pertama dimulai", "info");
+            toast("Backup pertama meluncur", "info");
           }
           if (onSave) onSave(saved);
           await refresh();

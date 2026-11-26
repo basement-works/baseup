@@ -20,7 +20,7 @@ function pageJobs(kind) {
   const newAct = files ? "new-files" : "new-db";
   let html = head(
     files ? "Backup Folder & File" : "Backup Database",
-    files ? "Folder aplikasi atau sistem (mis. <span class='mono'>C:\\xampp\\htdocs</span>) dibackup ke arsip ZIP atau salinan mirror." : "Database dibackup otomatis ke file .sql lengkap (struktur + data).",
+    files ? "Folder aplikasi atau sistem (mis. <span class='mono'>C:\\xampp\\htdocs</span>) jadi arsip ZIP atau mirror 1:1." : "Dump .sql utuh, struktur plus data, otomatis sesuai jadwal.",
     `<button class="btn pri" data-act="${newAct}">${I("plus", "s")}Jadwal baru</button>`,
   );
   if (!all.length) {
@@ -29,7 +29,7 @@ function pageJobs(kind) {
       `<div class="card">${emptyState(
         files ? "folder" : "db",
         files ? "Belum ada backup folder" : "Belum ada backup database",
-        files ? "Pilih folder yang ingin diamankan, misalnya folder web di XAMPP, dokumen, atau konfigurasi server." : "Pilih koneksi dan database yang ingin dibackup, lalu tentukan jadwalnya.",
+        files ? "Pilih folder yang mau diamankan: folder web XAMPP, dokumen, atau konfigurasi server." : "Pilih koneksi dan database, tentukan jadwalnya, selesai.",
         `<button class="btn pri" data-act="${newAct}">${I("plus", "s")}Buat jadwal</button>`,
       )}</div>`
     );
@@ -109,7 +109,7 @@ function jobRow(j) {
 Object.assign(ACTIONS, {
   "new-db"() {
     if (!cfg().connections.length) {
-      toast("Tambahkan koneksi database terlebih dahulu.", "info");
+      toast("Tambahkan koneksi database dulu.", "info");
       openConnModal(null, () => openDbWizard(null));
       return;
     }

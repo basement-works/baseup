@@ -6,9 +6,9 @@
 // Koneksi
 // ====================================================================
 function pageConnections() {
-  let html = head("Koneksi", "Server dan file database yang bisa dibackup. Password disimpan terenkripsi.", `<button class="btn pri" data-act="new-conn">${I("plus", "s")}Koneksi baru</button>`);
+  let html = head("Koneksi", "Database yang mau diamankan. Password disimpan terenkripsi, tidak pernah polos.", `<button class="btn pri" data-act="new-conn">${I("plus", "s")}Koneksi baru</button>`);
   const list = cfg().connections;
-  if (!list.length) return html + `<div class="card">${emptyState("plug", "Belum ada koneksi", "Tambahkan server MySQL/MariaDB, PostgreSQL, atau file/folder SQLite.", `<button class="btn pri" data-act="new-conn">${I("plus", "s")}Tambah koneksi</button>`)}</div>`;
+  if (!list.length) return html + `<div class="card">${emptyState("plug", "Belum ada koneksi", "Hubungkan MySQL, MariaDB, PostgreSQL, atau SQLite. Cuma butuh semenit.", `<button class="btn pri" data-act="new-conn">${I("plus", "s")}Tambah koneksi</button>`)}</div>`;
   const h = healthItems();
   html += `<div class="card"><div class="tbl">
     <div class="tr head conn-grid"><div class="pl">Nama</div><div>Tipe</div><div>Status</div><div class="c-use">Dipakai oleh</div><div class="r">Aksi</div></div>

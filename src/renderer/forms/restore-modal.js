@@ -184,7 +184,7 @@ async function openRestoreModal(runId, index) {
             destFolder: st.destFolder,
             password: st.password,
           });
-          toast("Restore selesai");
+          toast("Restore beres. Datanya sudah kembali");
         } catch (e) {
           st.error = e.message;
         }

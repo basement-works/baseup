@@ -7,8 +7,8 @@
 // ====================================================================
 function pageHistory() {
   const f = S.ui.hist;
-  let html = head("Riwayat", "Setiap proses backup tercatat di sini. Klik baris untuk detail per item.", S.history.length ? `<button class="btn" data-act="clear-history">${I("trash", "s")}Bersihkan</button>` : "");
-  if (!S.history.length) return html + `<div class="card">${emptyState("history", "Belum ada riwayat", "Setelah backup pertama berjalan, hasil, lokasi file, dan ukurannya tercatat di sini.")}</div>`;
+  let html = head("Riwayat", "Jejak setiap backup. Klik baris untuk detail per item.", S.history.length ? `<button class="btn" data-act="clear-history">${I("trash", "s")}Bersihkan</button>` : "");
+  if (!S.history.length) return html + `<div class="card">${emptyState("history", "Masih kosong", "Jalankan backup pertama. Hasil, lokasi file, dan ukurannya nanti tercatat di sini.")}</div>`;
   const q = f.q.trim().toLowerCase();
   const rows = S.history.filter(
     (h) => (!f.job || h.jobId === f.job) && (!f.status || h.status === f.status) && (!q || h.jobName.toLowerCase().includes(q) || (h.files || []).some((x) => String(x.name || x.db || "").toLowerCase().includes(q))),
