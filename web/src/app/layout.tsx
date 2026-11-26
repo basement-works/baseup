@@ -20,13 +20,13 @@ const mono = localFont({
 
 // ≤ 155 karakter: tidak terpotong di Google, WhatsApp, Slack, atau LinkedIn
 const description =
-  "Scheduled backups of MySQL, PostgreSQL, SQLite, and folders on Windows, to disk, NAS, SFTP, or S3. Every file is read back and verified. Free."
-const shareTitle = "Baseup: backups that run themselves"
+  "Back it up with Baseup. Scheduled MySQL, PostgreSQL, SQLite, and folder backups for Windows, verified after every run. Free and open source."
+const shareTitle = "Back it up with Baseup"
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: {
-    default: "Baseup: scheduled database & folder backups for Windows",
+    default: "Back it up with Baseup · Database & folder backups for Windows",
     template: "%s · Baseup",
   },
   description,
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   creator: site.maker,
   publisher: site.maker,
   category: "technology",
-  keywords: ["database backup", "mysql backup", "postgresql backup", "sqlite backup", "windows backup", "sftp", "s3", "baseup"],
+  keywords: ["database backup", "mysql backup", "postgresql backup", "sqlite backup", "windows backup", "backup verification", "sftp", "s3", "baseup"],
   alternates: { canonical: "/" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
   openGraph: {

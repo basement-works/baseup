@@ -12,7 +12,7 @@ import { site } from "@/lib/site"
 */
 
 export const ogSize = { width: 1200, height: 630 }
-export const ogAlt = "Baseup: backups that run themselves, and prove they restore. Desktop app for Windows."
+export const ogAlt = "Back it up with Baseup. Verified database and folder backups for Windows."
 
 // cwd = folder web (build, Vercel) atau root repo (dev dijalankan dari root)
 const dir = [join(process.cwd(), "src/fonts/og"), join(process.cwd(), "web/src/fonts/og")].find((d) => existsSync(d)) ?? join(process.cwd(), "src/fonts/og")
@@ -70,8 +70,8 @@ export async function renderOg() {
           </div>
 
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 66, fontWeight: 600, color: FG, letterSpacing: -2.6, lineHeight: 1.02 }}>Backups that run themselves.</div>
-            <div style={{ fontSize: 66, fontWeight: 600, color: MUTED, letterSpacing: -2.6, lineHeight: 1.02 }}>And prove they restore.</div>
+            <div style={{ fontSize: 66, fontWeight: 600, color: FG, letterSpacing: -2.6, lineHeight: 1.02 }}>Back it up</div>
+            <div style={{ fontSize: 66, fontWeight: 600, color: MUTED, letterSpacing: -2.6, lineHeight: 1.02 }}>with Baseup.</div>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 14, ...label, color: MUTED }}>

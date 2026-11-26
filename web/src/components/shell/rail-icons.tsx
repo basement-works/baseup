@@ -15,7 +15,7 @@ type Part =
   | { el: "rect"; x: number; y: number; w: number; h: number; accent?: boolean; fill?: boolean }
   | { el: "path"; d: string; accent?: boolean; smooth?: boolean }
 
-export type RailIconName = "top" | "how-it-works" | "features" | "try" | "targets" | "faq" | "theme-dark" | "theme-light"
+export type RailIconName = "top" | "how-it-works" | "features" | "targets" | "faq" | "theme-dark" | "theme-light"
 
 const ICONS: Record<RailIconName, Part[]> = {
   // tumpukan database: tiga irisan, irisan atas menyala
@@ -36,12 +36,6 @@ const ICONS: Record<RailIconName, Part[]> = {
     { el: "rect", x: 11.5, y: 2.5, w: 6, h: 6, accent: true },
     { el: "rect", x: 2.5, y: 11.5, w: 6, h: 6 },
     { el: "rect", x: 11.5, y: 11.5, w: 6, h: 6 },
-  ],
-  // terminal: bingkai, prompt, kursor
-  try: [
-    { el: "rect", x: 2.5, y: 3.5, w: 15, h: 13 },
-    { el: "path", d: "M6.5 8.5 L8.5 10.5 L6.5 12.5", smooth: true },
-    { el: "path", d: "M10.5 12.5 H13.5", accent: true },
   ],
   // drive: bodi, garis tengah, dua lampu
   targets: [

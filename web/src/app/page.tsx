@@ -2,7 +2,6 @@ import { Rail, TopBar } from "@/components/shell/rail"
 import { Hero } from "@/components/sections/hero"
 import { How } from "@/components/sections/how"
 import { Features } from "@/components/sections/features"
-import { Simulator } from "@/components/sections/simulator"
 import { Destinations } from "@/components/sections/destinations"
 import { Faq } from "@/components/sections/faq"
 import { Closing } from "@/components/sections/closing"
@@ -17,7 +16,8 @@ const jsonLd = {
   operatingSystem: "Windows 10, Windows 11",
   softwareVersion: site.version,
   description:
-    "Scheduled backups of MySQL, PostgreSQL, SQLite, and folders on Windows, to disk, NAS, SFTP, or S3. Every file is read back and verified.",
+    "Back it up with Baseup. Scheduled MySQL, PostgreSQL, SQLite, and folder backups for Windows, verified after every run. Free and open source.",
+  slogan: "Back it up with Baseup",
   url: site.url,
   downloadUrl: site.download,
   license: "https://opensource.org/licenses/MIT",
@@ -36,11 +36,10 @@ export default function Home() {
       <Rail />
       <div className="p-(--gap) md:pl-[calc(4rem+var(--gap)*2)]">
         <TopBar />
-        <main className="flex flex-col gap-(--gap)">
+        <main className="flex flex-col gap-(--gap) pb-6">
           <Hero />
           <How />
           <Features />
-          <Simulator />
           <Destinations />
           <Faq />
           <Closing />

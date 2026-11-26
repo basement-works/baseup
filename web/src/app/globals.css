@@ -102,6 +102,8 @@
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-zen: cubic-bezier(0.32, 0.72, 0, 1);
+  /* ease-out kuat untuk umpan balik tekan */
+  --ease-snap: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
@@ -190,6 +192,15 @@ html.lenis body {
 @keyframes dash {
   to {
     stroke-dashoffset: -24;
+  }
+}
+/* jejak garis saat node di-hover: tergambar dari node menuju engine */
+@keyframes trace {
+  from {
+    stroke-dashoffset: var(--trace-from);
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 

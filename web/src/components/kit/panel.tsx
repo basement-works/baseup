@@ -71,20 +71,26 @@ export function SectionHead({
   className?: string
 }) {
   return (
-    <div className={cn("grid gap-(--gap)", children && "md:grid-cols-2", className)}>
-      <Panel className="flex flex-col justify-between gap-12 p-5 md:p-8">
+    <div
+      className={cn(
+        "mb-6 grid gap-6 px-5 md:mb-12 md:gap-12 md:px-12",
+        children && "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-end",
+        className,
+      )}
+    >
+      <div className="flex flex-col gap-6 md:gap-8">
         <div className="label flex items-center gap-3 text-muted-foreground">
           <span className="bg-primary px-1.5 py-0.5 text-primary-foreground">{index}</span>
           {label}
         </div>
-        <h2 className="text-balance text-[clamp(2rem,4.4vw,3.6rem)] leading-[0.98] font-semibold tracking-[-0.035em]">
+        <h2 className="max-w-3xl text-balance text-[clamp(2rem,4.4vw,3.6rem)] leading-[0.98] font-semibold tracking-[-0.035em]">
           {title}
         </h2>
-      </Panel>
+      </div>
       {children && (
-        <Panel className="flex items-end p-5 text-pretty text-[15px] leading-relaxed text-muted-foreground md:p-8 md:text-base">
-          <div className="max-w-md">{children}</div>
-        </Panel>
+        <div className="max-w-md text-pretty text-[15px] leading-relaxed text-muted-foreground md:text-base lg:pb-1.5">
+          {children}
+        </div>
       )}
     </div>
   )

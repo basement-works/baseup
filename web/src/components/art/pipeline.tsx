@@ -225,11 +225,11 @@ function Node({
       />
       {check && check !== "none" && on && (
         <g
-          transform={vertical ? `translate(${x + w - 11} ${y + 11})` : `translate(${x + w - 16} ${y + h / 2})`}
+          transform={vertical ? `translate(${x + w - 11} ${y + 11})` : `translate(${x + w - 13} ${y + 13})`}
           style={{ shapeRendering: "geometricPrecision" }}
         >
           <circle
-            r={6.5}
+            r={vertical ? 6.5 : 5.5}
             style={{
               fill: check === "ok" ? "var(--primary)" : "none",
               stroke: check === "ok" ? "var(--primary)" : "var(--line)",
@@ -443,14 +443,10 @@ export function Pipeline({
     if (next.some(Boolean)) set(next)
   }
 
-  const lineStyle = (active: boolean, hot: boolean): React.CSSProperties => ({
-    fill: "none",
-    stroke: hot ? "var(--foreground)" : active ? "var(--primary)" : "var(--line)",
-    strokeWidth: 1,
-    strokeDasharray: active ? "4 4" : undefined,
-    animation: active ? "dash .6s linear infinite" : undefined,
-    transition: "stroke .2s",
-  })
+  const base: React.CSSProperties = { fill: "none", stroke: "var(--line)", strokeWidth: 1 }
+  const flow: React.CSSProperties = { fill: "none", stroke: "var(--primary)", strokeWidth: 1, strokeDasharray: "4 4", animation: "dash .6s linear infinite" }
+  // Jejak hover: digambar dari node yang disentuh menuju engine (origin-aware), ease-out cepat.
+  const hovered = hover ? { src: hover[0] === "s", i: Number(hover.slice(1)) } : null
 
   // garis 1px digeser setengah piksel supaya jatuh tepat di satu baris piksel
   const half = (d: string) => d.replace(/(-?\d+(?:\.\d+)?)/g, (n) => String(Number(n) + 0.5))
@@ -465,11 +461,30 @@ export function Pipeline({
       aria-label="Baseup backup flow: databases and folders are packed, encrypted, shipped to several targets, then verified"
     >
       {SOURCES.map((s, i) => (
-        <path key={s.key} d={half(g.srcPath(i))} style={lineStyle(srcOn[i] && phase === "dump", hover === `s${i}`)} opacity={srcOn[i] ? 1 : 0.4} />
+        <path key={s.key} d={half(g.srcPath(i))} style={base} opacity={srcOn[i] ? 1 : 0.4} />
       ))}
       {DESTS.map((d, j) => (
-        <path key={d.key} d={half(g.dstPath(j))} style={lineStyle(dstOn[j] && phase === "ship", hover === `d${j}`)} opacity={dstOn[j] ? 1 : 0.4} />
+        <path key={d.key} d={half(g.dstPath(j))} style={base} opacity={dstOn[j] ? 1 : 0.4} />
       ))}
+      {SOURCES.map((s, i) => srcOn[i] && phase === "dump" && <path key={`f-${s.key}`} d={half(g.srcPath(i))} style={flow} />)}
+      {DESTS.map((d, j) => dstOn[j] && phase === "ship" && <path key={`f-${d.key}`} d={half(g.dstPath(j))} style={flow} />)}
+      {hovered && (
+        <path
+          key={hover}
+          d={half(hovered.src ? g.srcPath(hovered.i) : g.dstPath(hovered.i))}
+          pathLength={1}
+          style={
+            {
+              fill: "none",
+              stroke: (hovered.src ? srcOn : dstOn)[hovered.i] ? "var(--primary)" : "var(--muted-foreground)",
+              strokeWidth: 2,
+              strokeDasharray: 1,
+              "--trace-from": hovered.src ? 1 : -1,
+              animation: "trace .32s cubic-bezier(0.23, 1, 0.32, 1) both",
+            } as React.CSSProperties
+          }
+        />
+      )}
       {g.joints.map(([cx, cy]) => (
         <rect key={`${cx}-${cy}`} x={cx - 3} y={cy - 3} width={7} height={7} style={{ fill: "var(--line)" }} />
       ))}

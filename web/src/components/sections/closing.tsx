@@ -14,7 +14,7 @@ export function Closing() {
   const scrollTo = useScrollTo()
 
   return (
-    <section className="flex flex-col gap-(--gap) pt-16 md:pt-28">
+    <section className="flex flex-col gap-(--gap) pt-28 md:pt-44">
       <Panel className="relative overflow-hidden px-5 pt-10 pb-4 md:px-10 md:pt-16">
         <div className="flex flex-col justify-between gap-10 md:flex-row md:items-end">
           <div className="max-w-xl">
@@ -23,8 +23,7 @@ export function Closing() {
               Install it tonight. Check the result in the morning.
             </h2>
             <p className="mt-5 max-w-md text-pretty text-muted-foreground">
-              Installer {site.version} for 64-bit Windows. Later updates are downloaded, checked against SHA-512, and
-              installed in one click.
+              Free for Windows 10 and 11. Updates verify themselves.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -56,8 +55,8 @@ export function Closing() {
       <footer className="grid gap-(--gap) md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <Panel className="flex flex-col justify-between gap-6 p-5 md:p-6">
           <p className="max-w-sm text-pretty text-[15px] text-muted-foreground">
-            Baseup is made by <span className="text-foreground">{site.maker}</span> for teams that run their own
-            servers and databases.
+            Built by <span className="text-foreground">{site.maker}</span> for teams that run their own servers and
+            would like to sleep at night.
           </p>
           <span className="label text-dim">© 2026 {site.maker} · MIT</span>
         </Panel>

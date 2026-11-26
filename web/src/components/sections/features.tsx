@@ -6,24 +6,16 @@ import {
   BellRing,
   CalendarClock,
   Copy,
-  Database,
-  FileLock2,
   Filter,
-  HardDriveUpload,
-  History,
   KeyRound,
   Layers,
-  ListChecks,
   LockKeyhole,
   Repeat,
   RotateCcw,
   ServerCog,
   ShieldCheck,
-  SkipForward,
-  Activity,
-  Download,
 } from "lucide-react"
-import { Count, Panel, PanelHead, SectionHead } from "@/components/kit/panel"
+import { Panel, PanelHead, SectionHead } from "@/components/kit/panel"
 import { Reveal } from "@/components/kit/reveal"
 import { cn } from "@/lib/utils"
 
@@ -149,65 +141,51 @@ function Highlight({
 /* ---------------- Semua fitur lain, satu baris masing-masing ---------------- */
 
 const ALL: { Icon: React.ComponentType<{ className?: string }>; t: string; d: string }[] = [
-  { Icon: RotateCcw, t: "One-click restore", d: "Into a new database, or over the original after a safety backup." },
-  { Icon: Layers, t: "Retention", d: "Keep the last N backups or N days, on servers and in the cloud too." },
-  { Icon: CalendarClock, t: "Any schedule", d: "Interval, several times a day, weekly, monthly, with a start date." },
-  { Icon: Database, t: "All databases", d: "Pick one, a few, or all. New databases join automatically." },
-  { Icon: Copy, t: "Mirror mode", d: "A 1:1 copy that only transfers what changed." },
-  { Icon: Filter, t: "Exclusions", d: "Skip node_modules, *.log, storage/cache, or any pattern." },
-  { Icon: SkipForward, t: "Locked files", d: "Files in use are skipped and logged. The run still succeeds." },
-  { Icon: Repeat, t: "Auto retry", d: "Up to five retries, with a delay you choose." },
-  { Icon: BellRing, t: "Alerts", d: "Missed runs, overdue backups, disks and quotas running out." },
-  { Icon: Activity, t: "Health checks", d: "Connections and folders tested on a timer. You hear when they recover." },
-  { Icon: ServerCog, t: "Windows Service", d: "Runs as SYSTEM from boot. Nobody has to log in." },
-  { Icon: History, t: "Full history", d: "Location, size, duration, and skipped files for every run." },
-  { Icon: FileLock2, t: "App lock", d: "Password on open and when Windows locks. Schedules keep going." },
-  { Icon: HardDriveUpload, t: "Big files", d: "Streaming dumps, ZIP64, and multipart uploads that resume." },
-  { Icon: Download, t: "Checked updates", d: "New installers are verified against SHA-512 before they run." },
-  { Icon: ListChecks, t: "Guided setup", d: "A short tour and a checklist that ends at your first good backup." },
+  { Icon: RotateCcw, t: "One-click restore", d: "Fresh database, or over the original with a safety copy." },
+  { Icon: CalendarClock, t: "Any schedule", d: "Intervals, several times a day, weekly, monthly." },
+  { Icon: Layers, t: "Retention", d: "Old backups clean up after themselves." },
+  { Icon: Copy, t: "Mirror mode", d: "A 1:1 copy that only moves what changed." },
+  { Icon: Filter, t: "Exclusions", d: "Skip node_modules, *.log, any pattern." },
+  { Icon: Repeat, t: "Auto retry", d: "Up to five retries, spaced however you want." },
+  { Icon: BellRing, t: "Alerts", d: "Missed runs, stale backups, full disks." },
+  { Icon: ServerCog, t: "Windows Service", d: "Runs as SYSTEM from boot. No login required." },
 ]
 
 export function Features() {
   return (
-    <section id="features" className="flex flex-col gap-(--gap) pt-16 md:pt-28">
-      <SectionHead index="02" label="Features" title="Most of the work happens after the file lands.">
-        A backup that won&apos;t open is the same as no backup. Baseup checks it, rotates it, and gets it back for you.
-      </SectionHead>
+    <section id="features" className="flex flex-col gap-(--gap) pt-28 md:pt-44">
+      <SectionHead index="02" label="Features" title="A backup that won't open is just a file." />
 
       <div className="grid gap-(--gap) lg:grid-cols-2">
         <Highlight
           icon={<ShieldCheck />}
           label="Verification"
-          title="Read back from the target, never assumed"
-          body="Every ZIP entry is CRC-checked and every SQL dump has to reach its end marker. Re-verify old backups from History any time."
+          title="Read back from the target. Never assumed."
+          body="Every ZIP entry CRC-checked. Every SQL dump read to its last line."
           art={<VerifyArt />}
         />
         <Highlight
           icon={<LockKeyhole />}
           label="Encryption"
           delay={0.06}
-          title="AES-256 that opens without Baseup"
-          body="Archives use the standard WinZip AES format. 7-Zip and WinRAR open them, so your data is never locked in our app."
+          title="AES-256. Zero lock-in."
+          body="Standard WinZip AES. Opens in 7-Zip with your password."
           art={<EncryptArt />}
         />
       </div>
 
-      <div className="flex h-10 items-stretch gap-(--gap)">
-        <div className="hairline flex flex-1 items-center justify-between bg-panel-2 px-3">
-          <span className="label text-foreground">Also included</span>
-          <Count>{ALL.length}</Count>
-        </div>
-      </div>
-      <Reveal className="grid grid-cols-1 gap-(--gap) sm:grid-cols-2 lg:grid-cols-4">
-        {ALL.map(({ Icon, t, d }) => (
-          <Panel key={t} className="group flex gap-3.5 p-5 transition-colors duration-150 hover:bg-panel-2">
-            <Icon className="mt-0.5 size-[18px] shrink-0 text-dim transition-colors duration-150 group-hover:text-primary" />
-            <div>
-              <h3 className="mb-1 text-[15px] leading-snug font-semibold">{t}</h3>
-              <p className="text-[14px] leading-[1.5] text-muted-foreground">{d}</p>
+      <Reveal>
+        <Panel className="grid gap-x-12 gap-y-10 p-6 sm:grid-cols-2 md:p-12 lg:grid-cols-4">
+          {ALL.map(({ Icon, t, d }) => (
+            <div key={t} className="flex flex-col gap-3">
+              <Icon className="size-[18px] text-primary" />
+              <div>
+                <h3 className="mb-1.5 text-[15px] leading-snug font-semibold">{t}</h3>
+                <p className="text-[14px] leading-[1.55] text-muted-foreground">{d}</p>
+              </div>
             </div>
-          </Panel>
-        ))}
+          ))}
+        </Panel>
       </Reveal>
     </section>
   )

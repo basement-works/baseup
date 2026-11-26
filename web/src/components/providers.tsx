@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { ReactLenis, useLenis, type LenisRef } from "lenis/react"
-import { cancelFrame, frame } from "motion/react"
+import { MotionConfig, cancelFrame, frame } from "motion/react"
 import { LucideProvider } from "lucide-react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
@@ -46,7 +46,7 @@ export function useScrollTo() {
     (id: string) => {
       const el = id === "top" ? 0 : document.getElementById(id)
       if (el === null) return
-      if (lenis) lenis.scrollTo(el, { offset: id === "top" ? 0 : -24, duration: 1.4 })
+      if (lenis) lenis.scrollTo(el, { offset: id === "top" ? 0 : -24, duration: 1.1 })
       else if (el === 0) window.scrollTo({ top: 0, behavior: "smooth" })
       else el.scrollIntoView({ behavior: "smooth" })
       history.replaceState(null, "", id === "top" ? location.pathname : `#${id}`)
@@ -69,6 +69,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, [])
 
   return (
+    // reducedMotion="user": animasi Motion (hero, reveal) ikut pengaturan kurangi gerak di OS
+    <MotionConfig reducedMotion="user">
     <ThemeProvider>
       {/* garis ikon tetap 2px di layar, berapa pun ukuran ikonnya: tidak pudar di layar 1x */}
       <LucideProvider strokeWidth={2} nonScalingStroke>
@@ -87,5 +89,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
         </TooltipProvider>
       </LucideProvider>
     </ThemeProvider>
+    </MotionConfig>
   )
 }

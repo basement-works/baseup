@@ -50,7 +50,7 @@ function RailButton({
   const leave = () => setHot(false)
   const events = { onMouseEnter: enter, onMouseLeave: leave, onFocus: enter, onBlur: leave }
   const cls = cn(
-    "relative grid size-16 place-items-center bg-panel text-muted-foreground transition-colors duration-200 hover:bg-panel-2 hover:text-foreground",
+    "relative grid size-16 place-items-center bg-panel text-muted-foreground transition-[color,background-color,transform] duration-150 ease-snap active:scale-[0.97] hover:bg-panel-2 hover:text-foreground",
     active && "text-foreground",
   )
   const inner = (

@@ -6,38 +6,38 @@ import { Panel, SectionHead } from "@/components/kit/panel"
 const QA = [
   {
     q: "What does it cost?",
-    a: "Nothing. The source is MIT-licensed, so you can read it, change it, and run it at work without asking anyone.",
+    a: "Nothing. It's MIT-licensed: read it, fork it, run it at work. No one to ask.",
   },
   {
     q: "Does my data go through Basement Works?",
-    a: "No. Baseup has no server of its own. Files go straight from your machine to the targets you pick. Connection passwords are stored on that machine, encrypted with AES-256-GCM, and never sent to the app's UI. The only other outbound request is the update check, and you can turn it off.",
+    a: "No. Baseup has no server. Files go straight from your machine to the targets you pick. Connection passwords stay on that machine, encrypted with AES-256-GCM. The only other call home is the update check, and you can switch it off.",
   },
   {
     q: "Can it run on a server nobody logs into?",
-    a: "Yes. Switch to Windows Service mode in Settings. Baseup then runs as the SYSTEM account through Task Scheduler, starts with the machine, and restarts itself if it stops. The desktop app becomes a control panel, and only one scheduler is ever active, so runs never double up.",
+    a: "Yes. Turn on Windows Service mode in Settings. Baseup runs as SYSTEM, starts with the machine, and restarts itself if it dies. The desktop app becomes the remote control, and only one scheduler ever runs, so nothing doubles up.",
   },
   {
     q: "Why can't the service see my Z: drive?",
-    a: "The SYSTEM account can't see drives mapped under your own Windows account. Add a Network share target with the server's username and password instead. Baseup signs in to that server itself before writing.",
+    a: "SYSTEM can't see drives mapped under your own account. Add a Network share target with the server's username and password instead. Baseup signs in by itself before writing.",
   },
   {
     q: "If Baseup disappears, can I still open my backups?",
-    a: "Yes. Archives are plain ZIP and dumps are plain .sql. Encrypted archives use the WinZip AES format, so 7-Zip or WinRAR opens them with your password. Import the dumps with mysql, psql, or sqlite3 as usual.",
+    a: "Yes. Archives are plain ZIP, dumps are plain .sql. Encrypted ones open in 7-Zip or WinRAR with your password. Restore the dumps with mysql, psql, or sqlite3, same as always.",
   },
   {
     q: "How large a database can it handle?",
-    a: "Dumps and archives are written as streams, and ZIP64 covers files over 4 GB, so size isn't limited by memory. The real limits are free space at the target and your network. S3 uploads are multipart, so a dropped connection doesn't start over from zero.",
+    a: "Everything streams, and ZIP64 covers files over 4 GB, so memory is never the limit. Free space and bandwidth are. S3 uploads go in parts, so a dropped connection doesn't send you back to zero.",
   },
   {
     q: "Which systems are supported?",
-    a: "Windows 10 and 11, 64-bit. The databases you back up can live on other machines, Linux servers included, as long as the machine running Baseup can reach them.",
+    a: "Windows 10 and 11, 64-bit. Your databases can live anywhere Baseup can reach, Linux servers included.",
   },
 ]
 
 export function Faq() {
   return (
-    <section id="faq" className="flex flex-col gap-(--gap) pt-16 md:pt-28">
-      <SectionHead index="05" label="FAQ" title="What IT teams usually ask first." />
+    <section id="faq" className="flex flex-col gap-(--gap) pt-28 md:pt-44">
+      <SectionHead index="04" label="FAQ" title="What IT asks first." />
       <Accordion type="single" collapsible className="flex flex-col gap-(--gap)">
         {QA.map((x, i) => (
           <AccordionItem key={x.q} value={`q${i}`} className="border-0 not-last:border-b-0">

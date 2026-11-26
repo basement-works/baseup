@@ -9,23 +9,23 @@ import { cn } from "@/lib/utils"
 const STEPS = [
   {
     tag: "Source",
-    title: "Add a database or a folder",
-    body: "Host, user, password. Pick one database, a few, or all of them. A database created next month gets picked up without touching the job.",
+    title: "Point it at your data",
+    body: "Host, user, password. New databases join on their own.",
   },
   {
     tag: "Target",
-    title: "Choose where it goes",
-    body: "A folder on this machine, a share on the office NAS, a server over SFTP, or an S3 bucket. You browse and create target folders inside the app instead of typing paths.",
+    title: "Pick where it lands",
+    body: "Disk, NAS, SFTP, or S3. Browse folders right in the app.",
   },
   {
     tag: "Schedule",
-    title: "Decide when",
-    body: "Every 30 minutes, at 12:00 and 18:00 each day, or on the 1st of every month. Before you save, Baseup lists the next five run times, so nothing is left to guesswork.",
+    title: "Pick when",
+    body: "Any rhythm you like. See the next five runs before you save.",
   },
   {
     tag: "Done",
     title: "Close the app",
-    body: "In Windows Service mode, backups run from the moment the machine boots, with nobody logged in. Failed runs retry. Anything that still fails becomes a notification.",
+    body: "Runs from boot as a Windows Service. Failures retry, then ping you.",
   },
 ] as const
 
@@ -249,10 +249,9 @@ export function How() {
   const Icon = VIEW_ICONS[active]
 
   return (
-    <section id="how-it-works" className="flex flex-col gap-(--gap) pt-16 md:pt-28">
-      <SectionHead index="01" label="How it works" title="Four steps. After that, you stop opening it.">
-        Setup takes about five minutes. Nothing to install on your database servers, no account to create, and none of
-        your files ever pass through our servers.
+    <section id="how-it-works" className="flex flex-col gap-(--gap) pt-28 md:pt-44">
+      <SectionHead index="01" label="How it works" title="Four steps. Then forget it exists.">
+        Five minutes. No agents, no accounts.
       </SectionHead>
 
       <div className="grid gap-(--gap) lg:grid-cols-2">
@@ -270,7 +269,7 @@ export function How() {
                   <span className={cn("label transition-colors", active === i ? "text-primary" : "text-dim")}>
                     {String(i + 1).padStart(2, "0")} / {s.tag}
                   </span>
-                  <span className={cn("h-[3px] bg-primary transition-all duration-700 ease-out-expo", active === i ? "w-16" : "w-0")} />
+                  <span className={cn("h-[3px] w-16 origin-left bg-primary transition-transform duration-500 ease-out-expo", active === i ? "scale-x-100" : "scale-x-0")} />
                 </div>
                 <div>
                   <h3
@@ -297,10 +296,9 @@ export function How() {
               <AnimatePresence mode="wait">
                 <motion.div
                   key={active}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                  initial={{ opacity: 0, y: 8, filter: "blur(2px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.3, ease: [0.23, 1, 0.32, 1] } }}
+                  exit={{ opacity: 0, y: -4, filter: "blur(2px)", transition: { duration: 0.15, ease: [0.23, 1, 0.32, 1] } }}
                   className="mx-auto max-w-md"
                 >
                   <View />
@@ -311,8 +309,9 @@ export function How() {
               {STEPS.map((s, i) => (
                 <div key={s.tag} className="relative h-1.5 overflow-hidden bg-panel">
                   <motion.span
-                    className="absolute inset-y-0 left-0 bg-primary"
-                    animate={{ width: i <= active ? "100%" : "0%" }}
+                    className="absolute inset-0 origin-left bg-primary"
+                    initial={false}
+                    animate={{ scaleX: i <= active ? 1 : 0 }}
                     transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                   />
                 </div>

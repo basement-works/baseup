@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Baseup",
     short_name: "Baseup",
-    description: "Scheduled database and folder backups for Windows, verified after every run.",
+    description: "Back it up with Baseup. Database and folder backups for Windows, verified after every run.",
     start_url: "/",
     display: "browser",
     background_color: "#0e0e0e",
