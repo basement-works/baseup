@@ -11,10 +11,3 @@ export const site = {
       : "http://localhost:3000"),
 }
 
-export const nav = [
-  { id: "top", label: "Home" },
-  { id: "how-it-works", label: "How it works" },
-  { id: "features", label: "Features" },
-  { id: "targets", label: "Targets" },
-  { id: "faq", label: "FAQ" },
-] as const

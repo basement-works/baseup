@@ -1,21 +1,41 @@
 import { cn } from "@/lib/utils"
 
-/** Mark Baseup: silinder database dengan tutup yang sedikit terangkat. */
+/**
+ * Mark Baseup: tiga lapisan isometrik. Dua lapisan bawah = basis (data),
+ * lapisan atas berwarna dan sedikit terangkat = "up" (backup yang naik ke tempat aman).
+ * Digambar di grid 32×32 dengan garis 2.5 agar tetap tegas di 16 px.
+ */
+export const MARK_PATHS = {
+  top: "M16 3.25 27.5 9.6 16 15.95 4.5 9.6Z",
+  mid: "M4.5 15.4 16 21.75 27.5 15.4",
+  base: "M4.5 21.4 16 27.75 27.5 21.4",
+}
+
 export function Mark({
   className,
-  cap = "var(--primary)",
-  body = "currentColor",
+  accent = "var(--brand)",
+  color = "currentColor",
 }: {
   className?: string
-  cap?: string
-  body?: string
+  accent?: string
+  color?: string
 }) {
   return (
-    <svg viewBox="52 32 152 192" aria-hidden className={cn("h-6 w-auto", className)}>
-      <path d="M52 58A76 26 0 1 1 204 58A76 26 0 1 1 52 58Z" fill={cap} />
-      <path d="M52 86A76 26 0 0 0 204 86V136A76 26 0 0 1 52 136Z" fill={body} />
-      <path d="M52 148A76 26 0 0 0 204 148V198A76 26 0 0 1 52 198Z" fill={body} />
+    <svg viewBox="0 0 32 32" aria-hidden className={cn("size-6", className)} fill="none">
+      <path d={MARK_PATHS.top} fill={accent} stroke={accent} strokeWidth="2.5" strokeLinejoin="round" />
+      <path d={MARK_PATHS.mid} stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={MARK_PATHS.base} stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  )
+}
+
+/** Mark + wordmark. */
+export function Logo({ className }: { className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-2", className)}>
+      <Mark className="size-[22px]" />
+      <span className="text-[17px] font-semibold tracking-[-0.035em]">Baseup</span>
+    </span>
   )
 }
 

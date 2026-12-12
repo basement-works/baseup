@@ -7,11 +7,11 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Back it up with Baseup. Database and folder backups for Windows, verified after every run.",
     start_url: "/",
     display: "browser",
-    background_color: "#0e0e0e",
-    theme_color: "#0e0e0e",
+    background_color: "#ffffff",
+    theme_color: "#ffffff",
     icons: [
-      { src: "/icon.png", sizes: "512x512", type: "image/png" },
-      { src: "/apple-icon.png", sizes: "180x180", type: "image/png" },
+      { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+      { src: "/apple-icon", sizes: "180x180", type: "image/png" },
     ],
   }
 }

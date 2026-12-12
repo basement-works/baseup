@@ -6,9 +6,9 @@ import { site } from "@/lib/site"
 
 /*
   Gambar share (Open Graph & Twitter), 1200×630.
-  Gaya sama dengan situs: panel gelap bercelah 6px, judul Geist, engine dengan
-  lima langkah terverifikasi. Font Geist statis (TTF) karena generator gambar
-  tidak mendukung font variabel atau woff2.
+  Gaya sama dengan situs: halaman terang berbingkai garis tipis, judul Geist,
+  label mono. Font Geist statis (TTF) karena generator gambar tidak mendukung
+  font variabel atau woff2.
 */
 
 export const ogSize = { width: 1200, height: 630 }
@@ -22,89 +22,88 @@ const fonts = Promise.all([
   readFile(join(dir, "GeistMono-Medium.ttf")),
 ])
 
-const BG = "#0e0e0e"
-const PANEL = "#161616"
-const PANEL_2 = "#1e1e1e"
-const LINE = "#2c2c2c"
-const FG = "#f2f2f2"
-const MUTED = "#a8a8a8"
-const DIM = "#6f6f6f"
-const ACCENT = "#ff4500"
-
-const STEPS: [string, string][] = [
-  ["Dump", "3 sources"],
-  ["Compress", "1,283 files"],
-  ["Encrypt", "AES-256"],
-  ["Ship", "3 targets"],
-  ["Verify", "CRC 1,283/1,283"],
-]
+const BG = "#ffffff"
+const LINE = "#e6e6e3"
+const FG = "#0a0a0a"
+const MUTED = "#63635f"
+const BRAND = "#ff4500"
+const OK = "#0f7b3f"
 
 function Mark({ size }: { size: number }) {
-  const w = Math.round((size * 152) / 192)
   return (
-    <svg width={w} height={size} viewBox="52 32 152 192">
-      <path d="M52 58A76 26 0 1 1 204 58A76 26 0 1 1 52 58Z" fill={ACCENT} />
-      <path d="M52 86A76 26 0 0 0 204 86V136A76 26 0 0 1 52 136Z" fill="#eceae6" />
-      <path d="M52 148A76 26 0 0 0 204 148V198A76 26 0 0 1 52 198Z" fill="#eceae6" />
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+      <path d="M16 3.25 27.5 9.6 16 15.95 4.5 9.6Z" fill={BRAND} stroke={BRAND} strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M4.5 15.4 16 21.75 27.5 15.4" stroke={FG} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4.5 21.4 16 27.75 27.5 21.4" stroke={FG} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
 
 export async function renderOg() {
   const [semibold, medium, mono] = await fonts
-  const label = { fontFamily: "Geist Mono", fontSize: 18, letterSpacing: 1.5, textTransform: "uppercase" as const }
 
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", background: BG, padding: 8, gap: 6, fontFamily: "Geist" }}>
-        {/* kiri: identitas + judul */}
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", background: PANEL, padding: "52px 56px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-            <div style={{ width: 64, height: 64, background: "#1d1f23", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Mark size={38} />
+      <div style={{ width: "100%", height: "100%", display: "flex", background: BG, padding: "0 60px", fontFamily: "Geist" }}>
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            borderLeft: `1px solid ${LINE}`,
+            borderRight: `1px solid ${LINE}`,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 14, height: 104, padding: "0 56px", borderBottom: `1px solid ${LINE}` }}>
+            <Mark size={40} />
+            <div style={{ fontSize: 32, fontWeight: 600, color: FG, letterSpacing: -1.2 }}>Baseup</div>
+            <div style={{ display: "flex", marginLeft: "auto", fontFamily: "Geist Mono", fontSize: 18, color: MUTED }}>{`v${site.version} · Windows`}</div>
+          </div>
+
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 56px" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                alignSelf: "flex-start",
+                border: `1px solid ${LINE}`,
+                borderRadius: 8,
+                padding: "8px 14px",
+                fontFamily: "Geist Mono",
+                fontSize: 18,
+                color: MUTED,
+              }}
+            >
+              <div style={{ width: 11, height: 11, borderRadius: 2, background: OK }} />
+              last backup / <span style={{ color: FG }}>verified</span>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <div style={{ fontSize: 34, fontWeight: 600, color: FG, letterSpacing: -1 }}>Baseup</div>
-              <div style={{ ...label, fontSize: 15, color: DIM }}>by Basement Works</div>
+            <div style={{ display: "flex", marginTop: 34, fontSize: 92, fontWeight: 500, color: FG, letterSpacing: -4.6, lineHeight: 1 }}>
+              Back it up
+            </div>
+            <div style={{ display: "flex", fontSize: 92, fontWeight: 500, color: FG, letterSpacing: -4.6, lineHeight: 1.05 }}>
+              with&nbsp;<span style={{ color: BRAND }}>Baseup.</span>
             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 66, fontWeight: 600, color: FG, letterSpacing: -2.6, lineHeight: 1.02 }}>Back it up</div>
-            <div style={{ fontSize: 66, fontWeight: 600, color: MUTED, letterSpacing: -2.6, lineHeight: 1.02 }}>with Baseup.</div>
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 14, ...label, color: MUTED }}>
-            <div style={{ display: "flex", background: ACCENT, color: "#fff8f2", padding: "4px 8px", fontSize: 15 }}>Windows</div>
-            MySQL · PostgreSQL · SQLite · folders
-          </div>
-        </div>
-
-        {/* kanan: engine */}
-        <div style={{ width: 400, display: "flex", flexDirection: "column", gap: 6 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 56, background: PANEL_2, padding: "0 24px", ...label, fontSize: 16, color: FG }}>
-            Baseup engine
-            <span style={{ color: DIM }}>v{site.version}</span>
-          </div>
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", background: PANEL, padding: "26px 24px 24px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
-              <span style={{ fontSize: 22, fontWeight: 600, color: FG }}>Job #0428</span>
-              <span style={{ fontFamily: "Geist Mono", fontSize: 15, color: DIM }}>daily 02:00</span>
-            </div>
-            {STEPS.map(([k, v]) => (
-              <div key={k} style={{ display: "flex", alignItems: "center", gap: 16, height: 52, borderTop: `1px solid ${LINE}` }}>
-                <div style={{ width: 12, height: 12, background: ACCENT }} />
-                <span style={{ fontSize: 21, fontWeight: 500, color: FG }}>{k}</span>
-                <span style={{ marginLeft: "auto", fontFamily: "Geist Mono", fontSize: 16, color: MUTED }}>{v}</span>
-              </div>
-            ))}
-            <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", ...label, fontSize: 15, color: ACCENT }}>
-                Done. Verified.
-                <span style={{ color: DIM }}>100%</span>
-              </div>
-              <div style={{ height: 6, background: ACCENT, display: "flex" }} />
-            </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              height: 88,
+              padding: "0 56px",
+              borderTop: `1px solid ${LINE}`,
+              fontFamily: "Geist Mono",
+              fontSize: 19,
+              color: MUTED,
+              gap: 28,
+            }}
+          >
+            <span>MySQL</span>
+            <span>PostgreSQL</span>
+            <span>SQLite</span>
+            <span>Folders</span>
+            <span style={{ marginLeft: "auto", color: FG }}>Verified after every run</span>
           </div>
         </div>
       </div>

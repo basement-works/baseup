@@ -1,323 +1,163 @@
 "use client"
 
 import * as React from "react"
-import { AnimatePresence, motion } from "motion/react"
-import { CalendarClock, Check, Cloud, Database, HardDrive, Network, Server, ShieldCheck } from "lucide-react"
-import { Brackets, Panel, PanelHead, SectionHead } from "@/components/kit/panel"
+import { CalendarClock, Database, HardDrive, Moon } from "lucide-react"
+import type { Dict } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
-const STEPS = [
+type Line = { t: string; c?: "ok" | "dim" | "brand" }
+
+const STEPS: { id: string; Icon: typeof Database; lines: Line[] }[] = [
   {
-    tag: "Source",
-    title: "Point it at your data",
-    body: "Host, user, password. New databases join on their own.",
+    id: "source",
+    Icon: Database,
+    lines: [
+      { t: "engine     MySQL / MariaDB", c: "dim" },
+      { t: "host       192.168.1.20:3306" },
+      { t: "user       backup_ro" },
+      { t: "databases  all (12), new ones included" },
+      { t: "" },
+      { t: "✓ connected · MySQL 8.0.36", c: "ok" },
+    ],
   },
   {
-    tag: "Target",
-    title: "Pick where it lands",
-    body: "Disk, NAS, SFTP, or S3. Browse folders right in the app.",
+    id: "target",
+    Icon: HardDrive,
+    lines: [
+      { t: "D:\\Backup                 812 GB free" },
+      { t: "\\\\office-nas\\backup       2.1 TB free" },
+      { t: "sftp://vps-01/backups     118 GB free" },
+      { t: "s3://backups-eu           (bucket)" },
+      { t: "" },
+      { t: "✓ 4 targets reachable", c: "ok" },
+    ],
   },
   {
-    tag: "Schedule",
-    title: "Pick when",
-    body: "Any rhythm you like. See the next five runs before you save.",
+    id: "schedule",
+    Icon: CalendarClock,
+    lines: [
+      { t: "next runs", c: "dim" },
+      { t: "Mon 15 Dec  02:00" },
+      { t: "Tue 16 Dec  02:00" },
+      { t: "Wed 17 Dec  02:00" },
+      { t: "Thu 18 Dec  02:00" },
+      { t: "Fri 19 Dec  02:00" },
+    ],
   },
   {
-    tag: "Done",
-    title: "Close the app",
-    body: "Runs from boot as a Windows Service. Failures retry, then ping you.",
+    id: "done",
+    Icon: Moon,
+    lines: [
+      { t: "02:00:00  run started · Sales DB", c: "dim" },
+      { t: "02:00:31  dump sales_db       1.84 GB" },
+      { t: "02:00:34  encrypt             AES-256" },
+      { t: "02:00:37  upload  \\\\office-nas\\backup" },
+      { t: "02:00:38  verify              CRC ok" },
+      { t: "✓ success in 38 s", c: "ok" },
+    ],
   },
-] as const
-
-/* ---------------- Mini views ---------------- */
-
-function Typed({ text, delay = 0 }: { text: string; delay?: number }) {
-  const [n, setN] = React.useState(0)
-  React.useEffect(() => {
-    setN(0)
-    let i = 0
-    let t: number
-    const start = window.setTimeout(function step() {
-      i++
-      setN(i)
-      if (i < text.length) t = window.setTimeout(step, 36)
-    }, delay)
-    return () => {
-      clearTimeout(start)
-      clearTimeout(t)
-    }
-  }, [text, delay])
-  return (
-    <>
-      {text.slice(0, n)}
-      {n < text.length && <span className="inline-block h-3.5 w-[7px] translate-y-0.5 bg-primary" />}
-    </>
-  )
-}
-
-function Field({ k, v, delay }: { k: string; v: string; delay: number }) {
-  return (
-    <div className="flex items-center gap-(--gap)">
-      <span className="label flex h-10 w-28 shrink-0 items-center bg-panel-2 px-3 text-dim">{k}</span>
-      <span className="hairline flex h-10 flex-1 items-center bg-background px-3 font-mono text-[13px]">
-        <Typed text={v} delay={delay} />
-      </span>
-    </div>
-  )
-}
-
-function StepSource() {
-  return (
-    <div className="flex flex-col gap-(--gap)">
-      <Field k="Engine" v="MySQL / MariaDB" delay={0} />
-      <Field k="Host" v="192.168.1.20:3306" delay={500} />
-      <Field k="User" v="backup_ro" delay={1100} />
-      <Field k="Databases" v="All databases (12)" delay={1500} />
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 2.3 }}
-        className="mt-2 flex h-10 items-center justify-between bg-primary/12 px-3 font-mono text-[12px] font-medium text-primary"
-      >
-        <span>TEST CONNECTION</span>
-        <span className="flex items-center gap-2">
-          <Check className="size-3.5" strokeWidth={2.5} /> OK · 41 ms
-        </span>
-      </motion.div>
-    </div>
-  )
-}
-
-const DEST_ROWS = [
-  { Icon: HardDrive, k: "This computer", v: "D:\\Backup" },
-  { Icon: Network, k: "Network share", v: "\\\\office-nas\\backup" },
-  { Icon: Server, k: "SFTP", v: "deploy@vps:/srv/backup" },
-  { Icon: Cloud, k: "S3", v: "r2://db-archive/daily" },
 ]
 
-function StepDest() {
-  const [sel, setSel] = React.useState(1)
-  React.useEffect(() => {
-    const t = setInterval(() => setSel((s) => (s + 1) % DEST_ROWS.length), 1600)
-    return () => clearInterval(t)
-  }, [])
+function Terminal({ title, lines }: { title: string; lines: Line[] }) {
   return (
-    <div className="flex flex-col gap-(--gap)">
-      {DEST_ROWS.map((r, i) => (
-        <div
-          key={r.k}
-          className={cn("relative flex h-12 items-center gap-3 px-3 transition-colors duration-200", i === sel ? "hairline bg-background" : "bg-panel-2")}
-        >
-          {i === sel && <motion.span layoutId="dest-sel" className="absolute inset-y-0 left-0 w-[3px] bg-primary" />}
-          <r.Icon className={cn("size-4", i === sel ? "text-primary" : "text-dim")} />
-          <span className="text-sm font-medium">{r.k}</span>
-          <span className="ml-auto truncate font-mono text-[12px] text-muted-foreground">{r.v}</span>
-        </div>
-      ))}
-      <div className="hairline mt-2 bg-background p-3">
-        <div className="label mb-2 flex justify-between text-dim">
-          <span>Free space</span>
-          <span className="text-foreground">1.2 TB of 4 TB</span>
-        </div>
-        <div className="flex gap-[2px]">
-          {Array.from({ length: 32 }, (_, i) => (
-            <span key={i} className={cn("h-2 flex-1", i < 22 ? "bg-foreground/75" : "bg-panel-2")} />
-          ))}
-        </div>
+    <div className="overflow-hidden rounded-lg border border-white/10 bg-[#0b0b0d] shadow-[0_20px_60px_-20px_rgba(0,0,0,0.6)]">
+      <div className="flex h-9 items-center gap-1.5 border-b border-white/10 px-3.5">
+        <span className="size-2 rounded-full bg-white/15" />
+        <span className="size-2 rounded-full bg-white/15" />
+        <span className="size-2 rounded-full bg-white/15" />
+        <span className="ml-2 font-mono text-[11.5px] text-white/45">{title}</span>
       </div>
-    </div>
-  )
-}
-
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-
-function StepSchedule() {
-  const [runs, setRuns] = React.useState<Date[]>([])
-  React.useEffect(() => {
-    const out: Date[] = []
-    const now = new Date()
-    for (let day = 0; out.length < 5 && day < 7; day++) {
-      for (const h of [12, 18]) {
-        const t = new Date(now)
-        t.setDate(now.getDate() + day)
-        t.setHours(h, 0, 0, 0)
-        if (t > now && out.length < 5) out.push(t)
-      }
-    }
-    setRuns(out)
-  }, [])
-  return (
-    <div className="flex flex-col gap-(--gap)">
-      <div className="grid grid-cols-3 gap-(--gap)">
-        {["Interval", "Daily", "Monthly"].map((m) => (
-          <span
-            key={m}
-            className={cn("label flex h-10 items-center justify-center", m === "Daily" ? "bg-primary text-primary-foreground" : "bg-panel-2 text-dim")}
+      <pre className="overflow-x-auto px-4 py-4 font-mono text-[12.5px] leading-[1.75]">
+        {lines.map((l, i) => (
+          <div
+            key={i}
+            className={cn(
+              "min-h-[1.75em] whitespace-pre",
+              l.c === "ok" ? "text-[#3ccf7a]" : l.c === "dim" ? "text-white/40" : "text-white/80",
+            )}
           >
-            {m}
-          </span>
+            {l.t}
+          </div>
         ))}
-      </div>
-      <div className="flex items-center gap-(--gap)">
-        <span className="label flex h-10 w-28 items-center bg-panel-2 px-3 text-dim">At</span>
-        {["12:00", "18:00"].map((h) => (
-          <span key={h} className="hairline flex h-10 items-center bg-background px-3 font-mono text-[13px]">
-            {h}
-          </span>
-        ))}
-      </div>
-      <div className="hairline mt-2 bg-background p-3">
-        <div className="label mb-2 text-dim">Next 5 runs</div>
-        <ul className="flex flex-col">
-          {runs.map((r, i) => (
-            <motion.li
-              key={r.toISOString()}
-              initial={{ opacity: 0, x: -6 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.12 + i * 0.08 }}
-              className="flex justify-between border-b border-dashed border-line py-1.5 font-mono text-[12.5px] last:border-0"
-            >
-              <span className="text-muted-foreground">
-                {DAYS[r.getDay()]}, {MONTHS[r.getMonth()]} {r.getDate()}
-              </span>
-              <span className={i === 0 ? "font-medium text-primary" : ""}>{String(r.getHours()).padStart(2, "0")}:00</span>
-            </motion.li>
-          ))}
-        </ul>
-      </div>
+      </pre>
     </div>
   )
 }
 
-function StepService() {
-  const [s, setS] = React.useState(0)
-  React.useEffect(() => {
-    const t = setInterval(() => setS((v) => v + 1), 1000)
-    return () => clearInterval(t)
-  }, [])
-  const up = 19 * 3600 + 42 * 60 + s
-  const hh = Math.floor(up / 3600)
-  const mm = Math.floor((up % 3600) / 60)
-  const ss = up % 60
-  return (
-    <div className="flex flex-col gap-(--gap)">
-      <div className="hairline flex h-12 items-center gap-3 bg-background px-3">
-        <span className="size-2 bg-primary" style={{ animation: "blink 1.2s steps(1) infinite" }} />
-        <span className="text-sm font-medium">Windows Service running</span>
-        <span className="ml-auto font-mono text-[12px] text-muted-foreground">SYSTEM</span>
-      </div>
-      {[
-        ["Up since boot", `${hh}h ${String(mm).padStart(2, "0")}m ${String(ss).padStart(2, "0")}s`],
-        ["User logged in", "not required"],
-        ["Last run", "02:00 · 38 s"],
-        ["Result", "verified"],
-      ].map(([k, v]) => (
-        <div key={k} className="flex h-10 items-center justify-between bg-panel-2 px-3">
-          <span className="label text-dim">{k}</span>
-          <span className={cn("font-mono text-[12.5px] tabular-nums", v === "verified" && "flex items-center gap-1.5 font-medium text-primary")}>
-            {v === "verified" && <ShieldCheck className="size-3.5" />}
-            {v}
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-const VIEWS = [StepSource, StepDest, StepSchedule, StepService]
-const VIEW_ICONS = [Database, HardDrive, CalendarClock, ShieldCheck]
-
-/* ---------------- Section ---------------- */
-
-export function How() {
-  const [active, setActive] = React.useState(0)
-  const refs = React.useRef<(HTMLDivElement | null)[]>([])
+export function How({ t }: { t: Dict["how"] }) {
+  const steps = STEPS.map((s, i) => ({ ...s, ...t.steps[i] }))
+  const [active, setActive] = React.useState(STEPS[0].id)
+  const refs = React.useRef<(HTMLElement | null)[]>([])
 
   React.useEffect(() => {
     const io = new IntersectionObserver(
       (entries) => {
-        for (const e of entries) if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.i))
+        for (const e of entries) if (e.isIntersecting) setActive((e.target as HTMLElement).dataset.step!)
       },
-      { rootMargin: "-48% 0px -48% 0px" },
+      { rootMargin: "-45% 0px -50% 0px" },
     )
     refs.current.forEach((el) => el && io.observe(el))
     return () => io.disconnect()
   }, [])
 
-  const View = VIEWS[active]
-  const Icon = VIEW_ICONS[active]
-
   return (
-    <section id="how-it-works" className="flex flex-col gap-(--gap) pt-28 md:pt-44">
-      <SectionHead index="01" label="How it works" title="Four steps. Then forget it exists.">
-        Five minutes. No agents, no accounts.
-      </SectionHead>
+    <section id="how-it-works" data-header-theme="dark" className="dark border-t bg-[#111114] text-[#ededed]">
+      <div className="border-b border-white/10 px-6 py-4 font-mono text-[12px] tracking-[0.08em] text-white/60 uppercase md:px-14">
+        {t.eyebrow}
+      </div>
+      <div className="px-6 pt-16 pb-6 md:px-14 md:pt-20">
+        <h2 className="max-w-2xl text-balance text-[clamp(2rem,4vw,3rem)] leading-[1.05] font-semibold tracking-[-0.04em] text-white">
+          {t.title}
+        </h2>
+        <p className="mt-5 max-w-lg text-pretty text-[17px] leading-[1.6] text-white/65">
+          {t.sub}
+        </p>
+      </div>
 
-      <div className="grid gap-(--gap) lg:grid-cols-2">
-        <div className="flex flex-col gap-(--gap)">
-          {STEPS.map((s, i) => (
-            <div
-              key={s.tag}
+      <div className="grid border-t border-white/10 md:grid-cols-[220px_1fr]">
+        {/* navigasi langkah, menempel saat menggulir */}
+        <nav aria-label="Steps" className="hidden border-r border-white/10 md:block">
+          <ul className="sticky top-16 flex flex-col gap-1 px-8 py-10">
+            {steps.map((s) => (
+              <li key={s.id}>
+                <a
+                  href={`#step-${s.id}`}
+                  className={cn(
+                    "flex items-center gap-3 py-2 text-[15px] transition-colors duration-200",
+                    active === s.id ? "text-white" : "text-white/35 hover:text-white/70",
+                  )}
+                >
+                  <s.Icon className={cn("size-4", active === s.id && "text-[#ff6a2b]")} />
+                  {s.tag}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div>
+          {steps.map((s, i) => (
+            <article
+              key={s.id}
+              id={`step-${s.id}`}
+              data-step={s.id}
               ref={(el) => {
                 refs.current[i] = el
               }}
-              data-i={i}
+              className="grid scroll-mt-20 items-center gap-10 border-white/10 not-first:border-t px-6 py-14 md:px-12 md:py-20 lg:grid-cols-[1fr_1.15fr] lg:gap-14"
             >
-              <Panel className="flex min-h-[34vh] flex-col justify-between gap-8 p-5 md:p-10">
-                <div className="flex items-center justify-between">
-                  <span className={cn("label transition-colors", active === i ? "text-primary" : "text-dim")}>
-                    {String(i + 1).padStart(2, "0")} / {s.tag}
-                  </span>
-                  <span className={cn("h-[3px] w-16 origin-left bg-primary transition-transform duration-500 ease-out-expo", active === i ? "scale-x-100" : "scale-x-0")} />
-                </div>
-                <div>
-                  <h3
-                    className={cn(
-                      "mb-3 text-[26px] leading-tight font-semibold tracking-[-0.025em] transition-colors duration-300 md:text-[34px]",
-                      active !== i && "text-dim",
-                    )}
-                  >
-                    {s.title}
-                  </h3>
-                  <p className="max-w-md text-pretty text-[16px] leading-[1.6] text-muted-foreground">{s.body}</p>
-                </div>
-                <div className="lg:hidden">{React.createElement(VIEWS[i])}</div>
-              </Panel>
-            </div>
+              <div>
+                <p className="font-mono text-[12px] tracking-[0.08em] text-white/50 uppercase">
+                  0{i + 1} · {s.tag}
+                </p>
+                <h3 className="mt-4 text-[clamp(1.6rem,2.6vw,2.1rem)] leading-[1.12] font-semibold tracking-[-0.03em] text-white">
+                  {s.title}
+                </h3>
+                <p className="mt-4 max-w-sm text-pretty text-[16px] leading-[1.6] text-white/65">{s.body}</p>
+              </div>
+              <Terminal title={s.panel} lines={s.lines} />
+            </article>
           ))}
-        </div>
-
-        <div className="hidden lg:block">
-          <div className="sticky top-[calc(3.5rem+var(--gap)*2)] flex flex-col gap-(--gap)">
-            <PanelHead icon={<Icon />} label={`Baseup / ${STEPS[active].tag}`} count={`${active + 1}/4`} />
-            <Panel className="relative min-h-[440px] p-10">
-              <Brackets />
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={active}
-                  initial={{ opacity: 0, y: 8, filter: "blur(2px)" }}
-                  animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.3, ease: [0.23, 1, 0.32, 1] } }}
-                  exit={{ opacity: 0, y: -4, filter: "blur(2px)", transition: { duration: 0.15, ease: [0.23, 1, 0.32, 1] } }}
-                  className="mx-auto max-w-md"
-                >
-                  <View />
-                </motion.div>
-              </AnimatePresence>
-            </Panel>
-            <div className="grid grid-cols-4 gap-(--gap)">
-              {STEPS.map((s, i) => (
-                <div key={s.tag} className="relative h-1.5 overflow-hidden bg-panel">
-                  <motion.span
-                    className="absolute inset-0 origin-left bg-primary"
-                    initial={false}
-                    animate={{ scaleX: i <= active ? 1 : 0 }}
-                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     </section>

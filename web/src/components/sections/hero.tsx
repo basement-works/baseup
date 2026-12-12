@@ -1,117 +1,55 @@
-"use client"
-
-import * as React from "react"
-import { Activity, RotateCcw } from "lucide-react"
-import { motion } from "motion/react"
-import { PHASE_LABEL, Pipeline, type PipelineState } from "@/components/art/pipeline"
-import { DownloadButton, GhostButton } from "@/components/kit/buttons"
-import { Brackets, Count, Panel, PanelHead } from "@/components/kit/panel"
-import { useScrollTo } from "@/components/providers"
+import { LogoMarquee } from "@/components/site/logo-marquee"
+import { StackArt } from "@/components/site/stack-art"
+import { ButtonLink, Container, DownloadButton } from "@/components/site/ui"
+import { fill, type Dict } from "@/lib/i18n"
 import { site } from "@/lib/site"
 
-const EASE = [0.16, 1, 0.3, 1] as const
-
-function Words({ text, className, delay = 0 }: { text: string; className?: string; delay?: number }) {
+export function Hero({ t, ui }: { t: Dict["hero"]; ui: Dict["ui"] }) {
   return (
-    <span className={className}>
-      {text.split(" ").map((w, i) => (
-        <span key={i} className="inline-block overflow-hidden pb-[0.1em] align-bottom">
-          <motion.span
-            className="inline-block"
-            initial={{ y: "110%" }}
-            animate={{ y: 0 }}
-            transition={{ duration: 1, delay: delay + i * 0.055, ease: EASE }}
-          >
-            {w}
-            {" "}
-          </motion.span>
-        </span>
-      ))}
-    </span>
-  )
-}
-
-const PHASE_INDEX = ["dump", "pack", "ship", "verify", "done"]
-
-export function Hero() {
-  const scrollTo = useScrollTo()
-  const [state, setState] = React.useState<PipelineState>({ phase: "dump", run: 0 })
-  const [restart, setRestart] = React.useState(0)
-  const onPhase = React.useCallback((s: PipelineState) => setState(s), [])
-
-  return (
-    <section id="top" className="flex flex-col gap-(--gap)">
-      <Panel className="overflow-hidden px-5 pt-10 pb-8 md:px-12 md:pt-16 md:pb-14">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5 }}
-          className="label mb-12 flex flex-wrap items-center gap-x-3 gap-y-2 text-muted-foreground md:mb-20"
+    <section id="top">
+      <Container className="pt-20 pb-6 text-center md:pt-28">
+        <a
+          href={`${site.repo}/releases/latest`}
+          className="group inline-flex items-center gap-2.5 rounded-full border bg-background py-1 pr-3 pl-1.5 text-[13px] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-accent"
         >
-          <span className="bg-primary px-1.5 py-0.5 text-primary-foreground">v{site.version}</span>
-          <span>Desktop app for Windows</span>
-          <span className="h-3 w-px bg-line" />
-          <span>by {site.maker}</span>
-        </motion.div>
-        <h1 className="text-[clamp(2.75rem,8.6vw,8rem)] leading-[0.9] font-semibold tracking-[-0.05em]">
-          <Words text="Back it up" className="block" />
-          <Words text="with Baseup." className="block text-muted-foreground" delay={0.16} />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2 py-0.5 font-mono text-[11px] font-medium tracking-[0.06em] text-success uppercase">
+            <span className="relative flex size-1.5">
+              <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />
+              <span className="relative size-1.5 rounded-full bg-success" />
+            </span>
+            {t.badgeNew}
+          </span>
+          <span className="text-foreground/80">{fill(t.badgeOut, { v: site.version })}</span>
+          <span aria-hidden className="text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5">→</span>
+        </a>
+        <h1 className="mx-auto mt-8 max-w-4xl text-[clamp(2.75rem,7vw,5.25rem)] leading-[1] font-semibold tracking-[-0.04em]">
+          {t.line1}
+          <br />
+          {t.line2}{" "}
+          <span className="-mb-[0.12em] inline-block bg-linear-to-r pb-[0.12em] from-[#ff5a1f] to-[#c2410c] bg-clip-text text-transparent dark:from-[#ff8a50] dark:to-[#ff4500]">
+            Baseup.
+          </span>
         </h1>
-        <div className="mt-12 flex flex-col gap-8 md:mt-20 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
-          <motion.p
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.5, ease: EASE }}
-            className="max-w-xl text-pretty text-[17px] leading-[1.6] text-muted-foreground md:text-[19px]"
-          >
-            Scheduled backups for your databases and folders.{" "}
-            <span className="text-foreground">Every file verified, so restore day is boring.</span>
-          </motion.p>
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.62, ease: EASE }}
-            className="flex shrink-0 flex-wrap gap-3"
-          >
-            <DownloadButton />
-            <GhostButton onClick={() => scrollTo("how-it-works")}>How it works</GhostButton>
-          </motion.div>
+        <p className="mx-auto mt-7 max-w-xl text-balance text-[18px] leading-[1.6] text-foreground/75">
+          {t.sub}
+        </p>
+        <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+          <DownloadButton label={ui.downloadWindows} />
+          <ButtonLink href="#how-it-works" variant="outline" size="lg">
+            {t.how}
+          </ButtonLink>
         </div>
-      </Panel>
+        <p className="mt-5 font-mono text-[12px] text-muted-foreground">
+          {fill(t.meta, { v: site.version })}
+        </p>
 
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 1, delay: 0.75, ease: EASE }}
-        className="flex flex-col gap-(--gap)"
-      >
-        <PanelHead icon={<Activity />} label="One run, live" count={`#${String(427 + state.run).padStart(4, "0")}`}>
-          <span className="label hidden text-dim lg:inline">Click any source or target to toggle it</span>
-        </PanelHead>
-        <Panel className="relative p-3 sm:p-6 md:p-10">
-          <Brackets size={12} />
-          <Pipeline className="mx-auto hidden max-w-[1100px] md:block" restartKey={restart} onPhase={onPhase} />
-          <Pipeline vertical className="mx-auto max-w-[420px] md:hidden" restartKey={restart} onPhase={onPhase} />
-        </Panel>
-        <div className="flex h-11 gap-(--gap)">
-          <Panel className="flex flex-1 items-center gap-3 px-4">
-            <span
-              className="size-2 bg-primary"
-              style={{ animation: state.phase === "done" ? undefined : "blink 1s steps(1) infinite" }}
-            />
-            <span className="label truncate text-foreground">{PHASE_LABEL[state.phase]}</span>
-            <Count className="ml-auto hidden sm:inline">{PHASE_INDEX.indexOf(state.phase) + 1}/5</Count>
-          </Panel>
-          <button
-            type="button"
-            onClick={() => setRestart((r) => r + 1)}
-            className="hairline label flex items-center gap-2 bg-panel px-4 text-muted-foreground transition-[color,background-color,transform] duration-150 ease-snap active:scale-[0.97] hover:bg-panel-2 hover:text-foreground"
-          >
-            <RotateCcw className="size-3.5" />
-            <span className="hidden sm:inline">Run again</span>
-          </button>
-        </div>
-      </motion.div>
+        <StackArt label={t.art} className="mx-auto mt-14 w-full max-w-[880px] md:mt-20" />
+      </Container>
+
+      <div className="border-t">
+        <p className="px-6 pt-12 text-center text-[15px] text-foreground/80">{t.worksWith}</p>
+        <LogoMarquee />
+      </div>
     </section>
   )
 }
