@@ -10,7 +10,19 @@ const { app, BrowserWindow } = require("electron");
 const ROOT = path.join(__dirname, "..");
 const OUT = path.join(ROOT, "assets", "brand");
 
-const C = { gun: "#1d1f23", steel: "#eceae6", accent: "#ff5a1f", paper: "#f6f2ea", ink: "#1d1f23", dimDark: "#9a9c9f", dimLight: "#6a665f", lineDark: "#2c2f35", lineLight: "#e2dccf" };
+// Palet mengikuti situs web (web/src/app/globals.css)
+const C = {
+  ink: "#0a0a0a", // tile logo, teks di latar terang
+  paper: "#ffffff", // latar terang
+  night: "#0a0a0b", // latar gelap
+  snow: "#ededed", // teks di latar gelap
+  accent: "#ff4500", // aksen di latar terang
+  accentDark: "#ff5a1f", // aksen di latar gelap & di tile
+  dimDark: "#a0a0a0",
+  dimLight: "#63635f",
+  lineDark: "#232325",
+  lineLight: "#e6e6e3",
+};
 
 const sans = fontkit.openSync(path.join(ROOT, "scripts/fonts/Geist-Variable.ttf"));
 const mono = fontkit.openSync(path.join(ROOT, "scripts/fonts/GeistMono-Variable.ttf"));
@@ -30,84 +42,153 @@ function textPath(str, { font = sans, wght = 400, size, x = 0, y = 0, tracking =
   return { d, width: cx - x - tracking };
 }
 
-// ---------- Bentuk logo (grid 256) ----------
-// Simbol database: silinder dari dua irisan dan tutup oranye yang sedikit terangkat,
-// seperti data yang "naik" ke tempat aman. Celah antar-bagian mengikuti kurva elips.
-const RX = 76;
-const RY = 26;
-const sliceD = (y, h) => `M${128 - RX} ${y}A${RX} ${RY} 0 0 0 ${128 + RX} ${y}V${y + h}A${RX} ${RY} 0 0 1 ${128 - RX} ${y + h}Z`;
-const capD = (y) => `M${128 - RX} ${y}A${RX} ${RY} 0 1 1 ${128 + RX} ${y}A${RX} ${RY} 0 1 1 ${128 - RX} ${y}Z`;
-// tutup di y 58 (32..84), irisan 86..136 dan 148..198 (+ lengkung bawah sampai 224)
-const PARTS = [
-  { d: capD(58), accent: true },
-  { d: sliceD(86, 50), accent: false },
-  { d: sliceD(148, 50), accent: false },
-];
-const tile = (fill) => `<rect width="256" height="256" rx="58" fill="${fill}"/>`;
-const mark = (fill) => PARTS.map((p) => `<path d="${p.d}" fill="${p.accent ? C.accent : fill}"/>`).join("");
-// Batas mark
-const BOX = { x: 128 - RX, y: 32, w: 2 * RX, h: 192 };
-const markAt = (x, y, h, fill) => {
-  const s = h / BOX.h;
-  return `<g transform="translate(${x} ${y}) scale(${s}) translate(${-BOX.x} ${-BOX.y})">${mark(fill)}</g>`;
+// ---------- Mark (grid 32, sama persis dengan web/src/components/brand/mark.tsx) ----------
+// Tiga lapisan isometrik: dua lapisan bawah = basis (data), lapisan atas berwarna = "up".
+const MARK = {
+  top: "M16 3.25 27.5 9.6 16 15.95 4.5 9.6Z",
+  mid: "M4.5 15.4 16 21.75 27.5 15.4",
+  base: "M4.5 21.4 16 27.75 27.5 21.4",
 };
+// Batas visual mark dengan garis 2.5 (ujung & sudut bulat ikut dihitung)
+const BOX = { x: 3.25, y: 2, w: 25.5, h: 27 };
 const MARK_W = BOX.w / BOX.h; // rasio lebar/tinggi mark
 
-const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>\n`;
-const logoSvg = () => svg(256, 256, `<!-- Baseup by Basement Works -->${tile(C.gun)}${mark(C.steel)}`);
+// accent = lapisan atas, color = dua lapisan bawah, sw = tebal garis (satuan grid 32)
+// lift = lapisan atas diangkat (satuan grid), ghost = lapisan bawah putus-putus
+function markPaths({ accent, color, sw = 2.5, lift = 0, ghost = null, outline = false }) {
+  const up = lift ? ` transform="translate(0 ${-lift})"` : "";
+  const top = `<path d="${MARK.top}"${up} fill="${outline ? "none" : accent}" stroke="${accent}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+  // ghost: garis tipis putus-putus berujung siku (ujung bulat membuat putus-putus jadi bulatan)
+  const layer = ghost
+    ? `stroke-width="${sw * 0.6}" stroke-linecap="butt" stroke-linejoin="miter" stroke-dasharray="${ghost}"`
+    : `stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"`;
+  return (
+    top +
+    `<g fill="none" stroke="${color}" ${layer}>` +
+    `<path d="${MARK.mid}"/><path d="${MARK.base}"/></g>`
+  );
+}
 
-// ---------- Lockup: mark + wordmark ----------
-function lockup(plate, text, h = 160) {
-  const size = h * 0.92;
-  const capH = sans.getVariation({ wght: 600 }).capHeight * (size / sans.unitsPerEm);
-  const baseline = (h + capH) / 2;
-  const gap = h * 0.26;
+// Mark di (x, y) dengan tinggi visual h piksel
+const markAt = (x, y, h, opts) => {
+  const s = h / BOX.h;
+  return `<g transform="translate(${x} ${y}) scale(${s}) translate(${-BOX.x} ${-BOX.y})">${markPaths(opts)}</g>`;
+};
+
+const svg = (w, h, body, vb = `0 0 ${w} ${h}`) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vb}">${body}</svg>\n`;
+
+// ---------- Tile ikon aplikasi (sama dengan web/src/app/icon.svg) ----------
+// Varian ukuran kecil agar tiga lapisan tetap terpisah jelas di layar 100%:
+//   size "sm" (20–24 px): mark lebih besar, garis sedikit lebih tebal
+//   size "xs" (20 px): mark hampir memenuhi tile, garis lebih tipis agar celah
+//   antar-lapisan tetap sekitar 2 px; 16 px memakai tile16() per piksel
+const TILE = { md: { s: 0.7, sw: 2.9 }, sm: { s: 0.86, sw: 3.1 }, xs: { s: 0.94, sw: 2.55 } };
+const tileSize = (px) => (px <= 16 ? "px16" : px <= 20 ? "xs" : px <= 24 ? "sm" : "md");
+function tileBody({ size = "md" } = {}) {
+  const { s, sw } = TILE[size];
+  const t = 16 * (1 - s); // mark tetap di tengah tile
+  return (
+    `<rect width="32" height="32" rx="7" fill="${C.ink}"/>` +
+    `<g transform="translate(${+t.toFixed(3)} ${+t.toFixed(3)}) scale(${s})">${markPaths({ accent: C.accentDark, color: "#ffffff", sw })}</g>`
+  );
+}
+// 16 px: digambar per piksel. Kemiringan mark (±0.55) dibulatkan ke 1:2 sehingga
+// setiap tepi jatuh tepat di piksel; celah antar-lapisan 2 piksel di semua kolom.
+// Baris: [y, [x0, x1], ...] (x inklusif)
+const PIXEL16 = {
+  top: [
+    [2, [6, 9]],
+    [3, [4, 11]],
+    [4, [2, 13]],
+    [5, [2, 13]],
+    [6, [4, 11]],
+    [7, [6, 9]],
+  ],
+  layer: (y) => [
+    [y, [2, 4], [11, 13]], // trap 3 piksel yang saling menumpuk 1 piksel
+    [y + 1, [4, 6], [9, 11]], // agar garis terbaca utuh, bukan putus-putus
+    [y + 2, [6, 9]],
+  ],
+};
+function tile16() {
+  const rects = (rows, fill) =>
+    rows.map(([y, ...spans]) => spans.map(([a, b]) => `<rect x="${a}" y="${y}" width="${b - a + 1}" height="1" fill="${fill}"/>`).join("")).join("");
+  return svg(
+    16,
+    16,
+    `<!-- Baseup by Basement Works (16 px) --><rect width="16" height="16" rx="3.5" fill="${C.ink}"/>` +
+      `<g shape-rendering="crispEdges">${rects(PIXEL16.top, C.accentDark)}${rects([...PIXEL16.layer(8), ...PIXEL16.layer(11)], "#ffffff")}</g>`
+  );
+}
+const tileSvg = (opts = {}) => (opts.size === "px16" ? tile16() : svg(32, 32, `<!-- Baseup by Basement Works -->${tileBody(opts)}`));
+// tile di (x, y) berukuran size piksel
+const tileAt = (x, y, size, opts) => `<g transform="translate(${x} ${y}) scale(${size / 32})">${tileBody(opts)}</g>`;
+
+// ---------- Wordmark & lockup (proporsi Logo di web: mark 22px, celah 8px, teks 17px) ----------
+const WORD = { wght: 600, track: -0.035 };
+function wordPath(size, x, y) {
+  return textPath("Baseup", { wght: WORD.wght, size, x, y, tracking: size * WORD.track });
+}
+const capHeight = (size) => sans.getVariation({ wght: WORD.wght }).capHeight * (size / sans.unitsPerEm);
+
+// h = tinggi visual mark (px). Mark web 22px berisi mark visual 22*27/32 px.
+function lockup({ accent, color, text }, h = 160) {
+  const k = h / ((22 * BOX.h) / 32); // piksel per "px web"
+  const size = 17 * k;
+  const rightPad = ((32 - BOX.x - BOX.w) / 32) * 22 * k; // ruang kosong kanan mark di web
+  const gap = 8 * k + rightPad;
   const mw = h * MARK_W;
-  const w = textPath("Baseup", { wght: 600, size, x: mw + gap, y: baseline, tracking: -size * 0.025 });
+  const baseline = (h + capHeight(size)) / 2;
+  const w = wordPath(size, mw + gap, baseline);
   const width = Math.ceil(mw + gap + w.width + 2);
-  return { width, height: h, body: `${markAt(0, 0, h, plate)}<path d="${w.d}" fill="${text}"/>` };
+  // tinggi ikut menampung ekor huruf "p" yang turun di bawah mark
+  const descent = (-sans.descent / sans.unitsPerEm) * size;
+  const height = Math.ceil(Math.max(h, baseline + descent));
+  return { width, height, body: `${markAt(0, 0, h, { accent, color })}<path d="${w.d}" fill="${text}"/>` };
 }
 
 function wordmark(text, h = 120) {
   const size = h * 1.05;
-  const f = sans.getVariation({ wght: 600 });
-  const baseline = (h + f.capHeight * (size / sans.unitsPerEm)) / 2;
-  const w = textPath("Baseup", { wght: 600, size, y: baseline, tracking: -size * 0.025 });
+  const baseline = (h + capHeight(size)) / 2;
+  const w = wordPath(size, 0, baseline);
   return svg(Math.ceil(w.width + 2), h, `<path d="${w.d}" fill="${text}"/>`);
 }
 
+// Warna per tema (untuk lockup, banner, ilustrasi)
+const THEME = {
+  dark: { bg: C.night, fg: C.snow, dim: C.dimDark, line: C.lineDark, accent: C.accentDark, card: "#111112", well: "#19191b" },
+  light: { bg: C.paper, fg: C.ink, dim: C.dimLight, line: C.lineLight, accent: C.accent, card: "#ffffff", well: "#f4f4f3" },
+};
+
 // ---------- Banner ----------
-// Motif: garis luar logo di sisi kanan, di dalam bingkai bersudut bulat.
+// Motif: garis luar mark yang besar di sisi kanan, di dalam bingkai garis tipis.
 function banner(W, H, dark, { tagline, spec, big = false }) {
-  const bg = dark ? C.gun : C.paper;
-  const fg = dark ? C.steel : C.ink;
-  const dim = dark ? C.dimDark : C.dimLight;
-  const line = dark ? C.lineDark : C.lineLight;
+  const T = THEME[dark ? "dark" : "light"];
   const m = Math.round(H * (big ? 0.075 : 0.1));
-  const k = Math.round(H * (big ? 0.05 : 0.09));
-  const lh = Math.round(H * (big ? 0.2 : 0.3));
-  const lock = lockup(fg, fg, lh);
-  const gh = H * (big ? 0.5 : 0.62);
+  const k = Math.round(H * (big ? 0.04 : 0.06));
+  const lh = Math.round(H * (big ? 0.15 : 0.22));
+  const lock = lockup({ accent: T.accent, color: T.fg, text: T.fg }, lh);
+  const gh = H * (big ? 0.56 : 0.7);
   const s = gh / BOX.h;
   const gx = W - m - H * (big ? 0.1 : 0.14) - gh * MARK_W;
   const gy = (H - gh) / 2;
-  const outline = (d, stroke) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${2 / s}"/>`;
   const ghost =
     `<g transform="translate(${gx} ${gy}) scale(${s}) translate(${-BOX.x} ${-BOX.y})">` +
-    PARTS.map((p) => `<path d="${p.d}" fill="none" stroke="${p.accent ? C.accent : line}" stroke-width="${2 / s}"/>`).join("") +
+    markPaths({ accent: T.accent, color: dark ? "#3a3a3d" : "#d4d4cf", sw: 2 / s, outline: true }) +
     "</g>";
   const frameBox = `x="${m}" y="${m}" width="${W - 2 * m}" height="${H - 2 * m}" rx="${k}"`;
-  const frame = `<rect ${frameBox} fill="none" stroke="${line}" stroke-width="2"/>`;
+  const frame = `<rect ${frameBox} fill="none" stroke="${T.line}" stroke-width="2"/>`;
   const px = m + Math.round(H * (big ? 0.075 : 0.11));
   const totalH = lh + (big ? H * 0.17 : H * 0.215);
   const py = Math.round((H - totalH) / 2);
-  const t = textPath(tagline, { wght: 450, size: H * (big ? 0.042 : 0.068), x: px, y: py + lh + H * (big ? 0.085 : 0.125) });
-  const sp = textPath(spec, { font: mono, wght: 400, size: H * (big ? 0.027 : 0.042), x: px, y: py + lh + H * (big ? 0.14 : 0.2), tracking: 0.2 });
+  const t = textPath(tagline, { wght: 450, size: H * (big ? 0.042 : 0.068), x: px, y: py + lh + H * (big ? 0.085 : 0.125), tracking: -H * (big ? 0.0006 : 0.001) });
+  const sp = textPath(spec.toUpperCase(), { font: mono, wght: 400, size: H * (big ? 0.024 : 0.038), x: px, y: py + lh + H * (big ? 0.14 : 0.2), tracking: H * (big ? 0.002 : 0.003) });
   const body =
-    `<rect width="${W}" height="${H}" fill="${bg}"/><defs><clipPath id="c"><rect ${frameBox}/></clipPath></defs>` +
+    `<rect width="${W}" height="${H}" fill="${T.bg}"/><defs><clipPath id="c"><rect ${frameBox}/></clipPath></defs>` +
     `<g clip-path="url(#c)">${ghost}</g>${frame}` +
     `<g transform="translate(${px} ${py})">${lock.body}</g>` +
-    `<path d="${t.d}" fill="${fg}"/><path d="${sp.d}" fill="${dim}"/>`;
+    `<path d="${t.d}" fill="${T.fg}"/><path d="${sp.d}" fill="${T.dim}"/>`;
   return svg(W, H, body);
 }
 
@@ -131,23 +212,18 @@ const icon = (name, cx, cy, size, stroke) =>
 function overview(dark) {
   const W = 1280;
   const H = 620;
-  const bg = dark ? C.gun : C.paper;
-  const fg = dark ? C.steel : C.ink;
-  const dim = dark ? C.dimDark : C.dimLight;
-  const line = dark ? "#383b42" : "#d8d0c0";
-  const card = dark ? "#25282d" : "#fffdf8";
-  const well = dark ? "#2f3239" : "#efe8db";
-  const dot = dark ? "#2a2d33" : "#e3dccd";
+  const T = THEME[dark ? "dark" : "light"];
+  const { bg, fg, dim, card, well } = T;
+  const line = dark ? "#2a2a2d" : "#e0e0dc";
   const out = [];
   const text = (str, o, fill) => out.push(`<path d="${textPath(str, o).d}" fill="${fill}"/>`);
   const LBL = { font: mono, wght: 500, size: 13, tracking: 1.6 };
   const label = (str, x, y) => text(str, { ...LBL, x, y }, dim);
   const widthOf = (str, o) => textPath(str, o).width;
 
-  // Latar, pola titik, bingkai
+  // Latar & bingkai garis tipis
   out.push(`<rect width="${W}" height="${H}" fill="${bg}"/>`);
-  out.push(`<defs><pattern id="d" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="${dot}"/></pattern></defs>`);
-  out.push(`<rect x="24" y="24" width="${W - 48}" height="${H - 48}" rx="28" fill="url(#d)" stroke="${line}" stroke-width="2"/>`);
+  out.push(`<rect x="24" y="24" width="${W - 48}" height="${H - 48}" rx="20" fill="none" stroke="${T.line}" stroke-width="2"/>`);
 
   // Kolom
   const L = { x: 72, w: 340 };
@@ -160,14 +236,14 @@ function overview(dark) {
   label(mid, cx - widthOf(mid, LBL) / 2, 92);
 
   const cardAt = (x, y, w, h, ic, title, lines) => {
-    out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="${card}" stroke="${line}" stroke-width="1.5"/>`);
+    out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${card}" stroke="${line}" stroke-width="1.5"/>`);
     const s = 48;
     const iy = lines.length > 1 ? y + 22 : y + (h - s) / 2;
-    out.push(`<rect x="${x + 18}" y="${iy}" width="${s}" height="${s}" rx="12" fill="${well}"/>`);
+    out.push(`<rect x="${x + 18}" y="${iy}" width="${s}" height="${s}" rx="8" fill="${well}"/>`);
     out.push(icon(ic, x + 18 + s / 2, iy + s / 2, 24, fg));
     const tx = x + 18 + s + 16;
     const ty = lines.length > 1 ? y + 46 : y + h / 2 - 4;
-    text(title, { wght: 600, size: 21, x: tx, y: ty, tracking: -0.2 }, fg);
+    text(title, { wght: 500, size: 21, x: tx, y: ty, tracking: -0.5 }, fg);
     lines.forEach((l, i) => text(l, { font: mono, wght: 400, size: 13.5, x: tx, y: ty + 25 + i * 21 }, dim));
   };
 
@@ -192,9 +268,9 @@ function overview(dark) {
     const mx = (x1 + x2) / 2;
     const d = `M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
     out.push(`<path d="${d}" fill="none" stroke="${line}" stroke-width="2"/>`);
-    out.push(`<path d="${d}" fill="none" stroke="${C.accent}" stroke-width="2.4" stroke-dasharray="0.1 9" stroke-linecap="round"/>`);
-    out.push(`<circle cx="${x1}" cy="${y1}" r="4.5" fill="${bg}" stroke="${C.accent}" stroke-width="2"/>`);
-    out.push(`<circle cx="${x2}" cy="${y2}" r="4.5" fill="${bg}" stroke="${C.accent}" stroke-width="2"/>`);
+    out.push(`<path d="${d}" fill="none" stroke="${T.accent}" stroke-width="2.4" stroke-dasharray="0.1 9" stroke-linecap="round"/>`);
+    out.push(`<circle cx="${x1}" cy="${y1}" r="4.5" fill="${bg}" stroke="${fg}" stroke-width="2"/>`);
+    out.push(`<circle cx="${x2}" cy="${y2}" r="4.5" fill="${bg}" stroke="${fg}" stroke-width="2"/>`);
   };
   left.forEach((c, i) => wire(L.x + L.w, c.y + c.h / 2, tl - 10, cy - 24 + i * 48));
   right.forEach((c, i) => wire(tr + 10, cy - 45 + i * 30, R.x, c.y + c.h / 2));
@@ -202,10 +278,10 @@ function overview(dark) {
   left.forEach((c) => cardAt(L.x, c.y, L.w, c.h, c.ic, c.t, c.l));
   right.forEach((c) => cardAt(R.x, c.y, R.w, c.h, c.ic, c.t, c.l));
 
-  // Tengah: tile logo dengan cincin aksen
+  // Tengah: tile ikon aplikasi dalam bingkai garis tipis
   const ring = ts + 20;
-  out.push(`<rect x="${tl - 10}" y="${cy - ring / 2}" width="${ring}" height="${ring}" rx="${ring * 0.24}" fill="${bg}" stroke="${C.accent}" stroke-opacity="0.45" stroke-width="2"/>`);
-  out.push(`<g transform="translate(${tl} ${cy - ts / 2}) scale(${ts / 256})">${tile(dark ? "#2c2f35" : C.gun)}${mark(C.steel)}</g>`);
+  out.push(`<rect x="${tl - 10}" y="${cy - ring / 2}" width="${ring}" height="${ring}" rx="${ring * (9 / 32)}" fill="${bg}" stroke="${line}" stroke-width="2"/>`);
+  out.push(tileAt(tl, cy - ts / 2, ts));
 
   // Chip fitur 2×2
   const chips = [
@@ -223,17 +299,17 @@ function overview(dark) {
     const x = gx + (i % 2) * (cw + gap);
     const y = gy + Math.floor(i / 2) * (ch + gap);
     out.push(`<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="23" fill="${card}" stroke="${line}" stroke-width="1.5"/>`);
-    out.push(icon(ic, x + 26, y + ch / 2, 18, C.accent));
+    out.push(icon(ic, x + 26, y + ch / 2, 18, T.accent));
     text(t, { wght: 500, size: 16, x: x + 44, y: y + ch / 2 + 5.5 }, fg);
   });
 
   // Kaki: ringkasan & pembuat
   const fy = H - 62;
-  out.push(`<line x1="72" y1="${fy - 30}" x2="${W - 72}" y2="${fy - 30}" stroke="${line}" stroke-width="1.5"/>`);
+  out.push(`<line x1="72" y1="${fy - 30}" x2="${W - 72}" y2="${fy - 30}" stroke="${T.line}" stroke-width="1.5"/>`);
   text("Retensi otomatis · coba ulang · notifikasi · berjalan sebagai Service Windows", { font: mono, wght: 400, size: 13.5, x: 72, y: fy }, dim);
   const by = "BY BASEMENT WORKS";
   const BY = { font: mono, wght: 600, size: 13, tracking: 1.6 };
-  text(by, { ...BY, x: W - 72 - widthOf(by, BY), y: fy }, C.accent);
+  text(by, { ...BY, x: W - 72 - widthOf(by, BY), y: fy }, fg);
 
   return svg(W, H, out.join(""));
 }
@@ -312,25 +388,22 @@ function bmp24(rgba, w, h) {
 }
 
 // ---------- Installer (NSIS) ----------
-// Gaya mengikuti situs web (web/src/app/globals.css, mode gelap): latar #0e0e0e,
-// panel #161616 dengan celah 4px, garis 1px #343434, sudut siku (radius 0), label
-// Geist Mono huruf kapital, satu aksen #ff4500, garis sirkuit siku dengan jalur
-// aktif putus-putus oranye, sambungan kotak kecil, dan braket sudut oranye.
+// Gaya mengikuti situs web mode gelap: panel dengan garis 1px, label Geist Mono
+// huruf kapital, satu aksen oranye kecil. Latar tetap #0e0e0e karena harus sama
+// dengan MUI_BGCOLOR di build/installer.nsh (warna halaman wizard).
 // Sidebar halaman Selamat Datang/Selesai: 164 × 314 (ukuran asli MUI2, agar tajam).
 const WEB = {
   bg: "#0e0e0e",
-  panel: "#161616",
-  panel2: "#1e1e1e",
-  line: "#343434",
-  dim: "#737373",
-  fg: "#f2f2f2",
-  primary: "#ff4500",
-  grid: "rgba(255,255,255,0.045)",
-  body: "#eceae6", // badan silinder logo
+  panel: "#121213",
+  panel2: "#1c1c1e",
+  line: "#2a2a2d",
+  dim: "#8a8a8a",
+  fg: "#ededed",
+  primary: C.accentDark,
 };
 const SB = { W: 164, H: 314, gap: 4 };
 
-// Ikon lucide (grid 24, stroke 2) — sama dengan ikon node pipeline di web
+// Ikon lucide (grid 24, stroke 2)
 const LUCIDE = {
   db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
   folder:
@@ -349,108 +422,84 @@ const monoText = (str, { x, y, size = 8, wght = 600, fill = WEB.fg, anchor = "st
   return `<path transform="translate(${dx} ${y})" d="${t.d}" fill="${fill}"/>`;
 };
 
-// Mark logo: tutup terangkat `lift` satuan grid; `ghost` = irisan berupa garis putus-putus
-function markLift(x, y, h, { lift = 0, ghost = null }) {
-  const s = h / BOX.h;
-  const parts = PARTS.map((p) => {
-    if (p.accent) return `<path d="${p.d}" transform="translate(0 ${-lift})" fill="${WEB.primary}"/>`;
-    if (ghost) return `<path d="${p.d}" fill="none" stroke="${ghost}" stroke-width="${1 / s}" stroke-dasharray="${4 / s} ${3 / s}"/>`;
-    return `<path d="${p.d}" fill="${WEB.body}"/>`;
-  }).join("");
-  return `<g transform="translate(${x} ${y}) scale(${s}) translate(${-BOX.x} ${-BOX.y})">${parts}</g>`;
-}
-
-// Panel bergrid dengan celah 4px dari tepi, plus braket sudut oranye
+// Panel bergaris 1px dengan celah 4px dari tepi
 function sidebarFrame() {
   const { W, H, gap } = SB;
   const pw = W - gap * 2;
   const ph = H - gap * 2;
-  let grid = "";
-  for (let x = gap + 16; x < W - gap; x += 16) grid += `M${x + 0.5} ${gap}V${H - gap}`;
-  for (let y = gap + 16; y < H - gap; y += 16) grid += `M${gap} ${y + 0.5}H${W - gap}`;
-  const k = 9; // panjang braket
-  const a = gap + 0.5;
-  const b = W - gap - 0.5;
-  const bracket =
-    `<path d="M${a} ${a + k}V${a}H${a + k}M${b - k} ${a}H${b}V${a + k}" fill="none" stroke="${WEB.primary}" stroke-width="1"/>`;
   return (
     `<rect width="${W}" height="${H}" fill="${WEB.bg}"/>` +
-    `<rect x="${gap}" y="${gap}" width="${pw}" height="${ph}" fill="${WEB.panel}"/>` +
-    `<path d="${grid}" stroke="${WEB.grid}" stroke-width="1"/>` +
-    `<rect x="${gap + 0.5}" y="${gap + 0.5}" width="${pw - 1}" height="${ph - 1}" fill="none" stroke="${WEB.line}"/>` +
-    bracket
+    `<rect x="${gap + 0.5}" y="${gap + 0.5}" width="${pw - 1}" height="${ph - 1}" rx="8" fill="${WEB.panel}" stroke="${WEB.line}"/>`
   );
 }
 
-// Node kotak gaya pipeline web: on = ikon oranye + latar panel-2, off = ikon redup
+// Node kotak: on = ikon terang + latar panel-2, off = ikon redup
 const node = (cx, cy, name, on, size = 26) => {
   const x = Math.round(cx - size / 2);
   const y = Math.round(cy - size / 2);
   return (
-    `<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${on ? WEB.panel2 : WEB.panel}"/>` +
-    `<rect x="${x + 0.5}" y="${y + 0.5}" width="${size - 1}" height="${size - 1}" fill="none" stroke="${WEB.line}"/>` +
-    lucide(name, x + size / 2, y + size / 2, 13, on ? WEB.primary : WEB.dim)
+    `<rect x="${x + 0.5}" y="${y + 0.5}" width="${size - 1}" height="${size - 1}" rx="6" fill="${on ? WEB.panel2 : WEB.panel}" stroke="${WEB.line}"/>` +
+    lucide(name, x + size / 2, y + size / 2, 13, on ? WEB.fg : WEB.dim)
   );
 };
 
-// Garis sirkuit: aktif = putus-putus oranye, pasif = garis 1px
+// Garis penghubung: aktif = putus-putus oranye, pasif = garis 1px
 const wire = (d, on) =>
   on
     ? `<path d="${d}" fill="none" stroke="${WEB.primary}" stroke-width="1" stroke-dasharray="3 2"/>`
     : `<path d="${d}" fill="none" stroke="${WEB.line}" stroke-width="1"/>`;
-const joint = (x, y, on) => `<rect x="${x - 2}" y="${y - 2}" width="4" height="4" fill="${on ? WEB.primary : WEB.line}"/>`;
+const joint = (x, y, on) => `<circle cx="${x}" cy="${y}" r="2" fill="${on ? WEB.primary : WEB.line}"/>`;
 
-// Kartu kecil ala "BASEUP ENGINE" di web
+// Kartu status kecil
 function engineCard({ y, title, right, status, pct, on }) {
   const x = 18;
   const w = SB.W - 36;
   const h = 46;
   const barW = w - 20;
   return (
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${WEB.bg}"/>` +
-    `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" fill="none" stroke="${WEB.line}"/>` +
-    monoText(title, { x: x + 10, y: y + 15, size: 7.5, wght: 700 }) +
+    `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="6" fill="${WEB.bg}" stroke="${WEB.line}"/>` +
+    monoText(title, { x: x + 10, y: y + 15, size: 7.5, wght: 600 }) +
     monoText(right, { x: x + w - 10, y: y + 15, size: 7.5, wght: 400, fill: WEB.dim, anchor: "end", tracking: 0.4 }) +
-    monoText(status, { x: x + 10, y: y + 30, size: 7.5, wght: 600, fill: on ? WEB.fg : WEB.dim }) +
+    monoText(status, { x: x + 10, y: y + 30, size: 7.5, wght: 500, fill: on ? WEB.fg : WEB.dim }) +
     monoText(pct, { x: x + w - 10, y: y + 30, size: 7.5, wght: 400, fill: WEB.dim, anchor: "end", tracking: 0.4 }) +
-    `<rect x="${x + 10}" y="${y + 36}" width="${barW}" height="2" fill="${WEB.panel2}"/>` +
-    `<rect x="${x + 10}" y="${y + 36}" width="${on ? barW : barW * 0.4}" height="2" fill="${on ? WEB.primary : WEB.dim}"/>`
+    `<rect x="${x + 10}" y="${y + 36}" width="${barW}" height="2" rx="1" fill="${WEB.panel2}"/>` +
+    `<rect x="${x + 10}" y="${y + 36}" width="${on ? barW : barW * 0.4}" height="2" rx="1" fill="${on ? WEB.fg : WEB.dim}"/>`
   );
 }
 
-// Label bawah: garis aksen + breadcrumb "BASEUP / INSTALL" (bagian akhir oranye, seperti web)
+// Label bawah: breadcrumb "BASEUP / INSTALL"
 function sidebarFooter(label) {
   const { H } = SB;
   const x = 18;
-  const brand = textPath("BASEUP", { font: mono, wght: 700, size: 8.5, x, y: H - 22, tracking: 1.2 });
+  const brand = textPath("BASEUP", { font: mono, wght: 600, size: 8.5, x, y: H - 22, tracking: 1.2 });
   const slash = textPath("/", { font: mono, wght: 400, size: 8.5, x: x + brand.width + 6, y: H - 22 });
-  const lab = textPath(label, { font: mono, wght: 700, size: 8.5, x: x + brand.width + 6 + slash.width + 6, y: H - 22, tracking: 1.2 });
+  const lab = textPath(label, { font: mono, wght: 600, size: 8.5, x: x + brand.width + 6 + slash.width + 6, y: H - 22, tracking: 1.2 });
   return (
-    `<rect x="${x}" y="${H - 40}" width="16" height="2" fill="${WEB.primary}"/>` +
-    `<path d="${brand.d}" fill="${WEB.fg}"/><path d="${slash.d}" fill="${WEB.dim}"/><path d="${lab.d}" fill="${WEB.primary}"/>`
+    `<rect x="${x}" y="${H - 40}" width="16" height="2" rx="1" fill="${WEB.primary}"/>` +
+    `<path d="${brand.d}" fill="${WEB.fg}"/><path d="${slash.d}" fill="${WEB.dim}"/><path d="${lab.d}" fill="${WEB.dim}"/>`
   );
 }
 
-// Tata letak bersama: tiga node sumber di atas → sambungan → silinder → kartu
-const LAYOUT = { nodeY: 42, jointY: 74, cx: 82, markY: 96, markH: 74, cardY: 196 };
+// Tata letak bersama: tiga node sumber di atas → sambungan → mark → kartu
+const LAYOUT = { nodeY: 42, jointY: 74, cx: 82, markY: 100, markH: 68, cardY: 196 };
 const NODE_X = [38, 82, 126];
 const NODES = ["db", "folder", "cloud"];
+// y piksel puncak lapisan atas mark yang diangkat `lift` satuan grid
+const markTopY = (markY, markH, lift) => markY - lift * (markH / BOX.h);
 
 function installerSidebar() {
   const { nodeY, jointY, cx, markY, markH, cardY } = LAYOUT;
   const mw = markH * MARK_W;
-  const capTop = markY - 4; // tutup terangkat ±4px
+  const lift = 3;
   const wires =
     NODE_X.map((x) => wire(`M${x + 0.5} ${nodeY + 13}V${jointY + 0.5}H${cx + 0.5}`, true)).join("") +
-    wire(`M${cx + 0.5} ${jointY}V${capTop}`, true) +
-    wire(`M${cx + 0.5} ${markY + markH + 2}V${cardY}`, false);
+    wire(`M${cx + 0.5} ${jointY}V${markTopY(markY, markH, lift) - 3}`, true) +
+    wire(`M${cx + 0.5} ${markY + markH + 4}V${cardY}`, false);
   const body =
     sidebarFrame() +
-    `<defs><radialGradient id="glow"><stop offset="0" stop-color="${WEB.primary}" stop-opacity=".28"/><stop offset="1" stop-color="${WEB.primary}" stop-opacity="0"/></radialGradient></defs>` +
-    `<ellipse cx="${cx}" cy="${markY + 10}" rx="46" ry="30" fill="url(#glow)"/>` +
     wires +
     joint(cx + 0.5, jointY + 0.5, true) +
-    markLift(cx - mw / 2, markY, markH, { lift: 10 }) +
+    markAt(cx - mw / 2, markY, markH, { accent: WEB.primary, color: WEB.fg, lift }) +
     NODE_X.map((x, i) => node(x, nodeY, NODES[i], true)).join("") +
     engineCard({ y: cardY, title: "BASEUP ENGINE", right: "SETUP", status: "READY", pct: "100%", on: true }) +
     sidebarFooter("INSTALL");
@@ -460,20 +509,20 @@ function installerSidebar() {
 function uninstallerSidebar() {
   const { nodeY, jointY, cx, markY, markH, cardY } = LAYOUT;
   const mw = markH * MARK_W;
-  const capTop = markY - 9;
-  const bx = Math.round(cx + mw / 2 + 2); // node perisai di kanan bawah silinder
-  const by = Math.round(markY + markH - 12);
+  const lift = 6;
+  const bx = Math.round(cx + mw / 2 + 4); // node perisai di kanan bawah mark
+  const by = Math.round(markY + markH - 10);
   const wires =
     NODE_X.map((x) => wire(`M${x + 0.5} ${nodeY + 13}V${jointY + 0.5}H${cx + 0.5}`, false)).join("") +
-    wire(`M${cx + 0.5} ${jointY}V${capTop}`, false) +
-    wire(`M${cx + 0.5} ${markY + markH + 2}V${cardY}`, false);
+    wire(`M${cx + 0.5} ${jointY}V${markTopY(markY, markH, lift) - 3}`, false) +
+    wire(`M${cx + 0.5} ${markY + markH + 4}V${cardY}`, false);
   const body =
     sidebarFrame() +
     wires +
     joint(cx + 0.5, jointY + 0.5, false) +
-    markLift(cx - mw / 2, markY, markH, { lift: 22, ghost: "#4a4a4a" }) +
+    markAt(cx - mw / 2, markY, markH, { accent: WEB.primary, color: "#5a5a5e", lift, ghost: "2.4 1.8" }) +
     NODE_X.map((x, i) => node(x, nodeY, NODES[i], false)).join("") +
-    `<rect x="${bx - 15}" y="${by - 15}" width="30" height="30" fill="${WEB.panel}"/>` + // celah di sekitar node
+    `<rect x="${bx - 16}" y="${by - 16}" width="32" height="32" rx="9" fill="${WEB.panel}"/>` + // celah di sekitar node
     node(bx, by, "shield", true, 26) +
     engineCard({ y: cardY, title: "FILE BACKUP", right: "TUJUAN", status: "TETAP AMAN", pct: "OK", on: true }) +
     sidebarFooter("UNINSTALL");
@@ -484,16 +533,19 @@ function uninstallerSidebar() {
 function installerHeader() {
   const W = 150;
   const H = 57;
-  const mh = 22;
+  const mh = 20;
   const mw = mh * MARK_W;
   const mx = W - 16 - mw;
   const my = (H - mh) / 2;
+  const size = 15;
+  const t = wordPath(size, 0, 0);
+  const tx = mx - 8 - t.width;
   return svg(
     W,
     H,
     `<rect width="${W}" height="${H}" fill="${WEB.bg}"/>` +
-      markLift(mx, my, mh, { lift: 0 }) +
-      monoText("BASEUP", { x: mx - 9, y: H / 2 + 3, size: 9, wght: 700, anchor: "end", tracking: 1.3 })
+      markAt(mx, my, mh, { accent: WEB.primary, color: WEB.fg }) +
+      `<path transform="translate(${tx} ${(H + capHeight(size)) / 2})" d="${t.d}" fill="${WEB.fg}"/>`
   );
 }
 
@@ -523,36 +575,39 @@ async function main() {
     console.log("dibuat", rel);
   };
 
-  // Logo utama + ikon aplikasi
-  const logo = logoSvg();
+  // Logo utama (tile) + ikon aplikasi. Setiap ukuran digambar langsung dari vektor
+  // agar tajam; 16–24 px memakai varian kecil (lihat TILE).
+  const logo = tileSvg();
   fs.writeFileSync(path.join(ROOT, "assets/logo.svg"), logo);
   put("logo/baseup-logo.svg", logo);
-  const logoPng = (s) => rasterize(logo, s, s);
+  const logoPng = (s) => rasterize(tileSvg({ size: tileSize(s) }), s, s);
   for (const s of [32, 64, 128, 256, 512, 1024]) put(`logo/baseup-logo-${s}.png`, await logoPng(s));
-  // ikon aplikasi: tiap ukuran digambar langsung dari vektor agar tajam
   const appIcon = (name, data) => {
     fs.writeFileSync(path.join(ROOT, "assets", name), data);
     console.log("dibuat", name);
   };
   appIcon("icon.png", await logoPng(512));
-  appIcon("tray.png", await logoPng(32));
-  appIcon("tray@2x.png", await logoPng(64));
   const icoSizes = [16, 24, 32, 48, 64, 128, 256];
   appIcon("icon.ico", ico(await Promise.all(icoSizes.map(async (s) => [s, await logoPng(s)]))));
+  // Tray Windows: 16 px pada skala 100%, varian @Nx dipilih Electron sesuai DPI.
+  // Tile gelap tetap terbaca di taskbar terang maupun gelap.
+  for (const [name, s] of [["tray.png", 16], ["tray@1.25x.png", 20], ["tray@1.5x.png", 24], ["tray@2x.png", 32]]) {
+    appIcon(name, await logoPng(s));
+  }
 
   // Mark tanpa tile (latar transparan)
-  const markSvg = (fill) => svg(BOX.w, BOX.h, `<g transform="translate(${-BOX.x} ${-BOX.y})">${mark(fill)}</g>`);
-  for (const [name, fill] of [["dark", C.steel], ["light", C.ink]]) {
-    const m = markSvg(fill);
+  const markSvg = (accent, color) => svg(BOX.w, BOX.h, markPaths({ accent, color }), `${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}`);
+  for (const [name, T] of [["dark", THEME.dark], ["light", THEME.light]]) {
+    const m = markSvg(T.accent, T.fg);
     put(`logo/baseup-mark-for-${name}-bg.svg`, m);
-    put(`logo/baseup-mark-for-${name}-bg.png`, await rasterize(m, BOX.w * 3, BOX.h * 3));
+    put(`logo/baseup-mark-for-${name}-bg.png`, await rasterize(m, BOX.w * 12, BOX.h * 12));
   }
 
   // Wordmark & lockup horizontal
-  for (const [name, text] of [["dark", C.steel], ["light", C.ink]]) {
-    const wm = wordmark(text);
+  for (const [name, T] of [["dark", THEME.dark], ["light", THEME.light]]) {
+    const wm = wordmark(T.fg);
     put(`lockup/baseup-wordmark-for-${name}-bg.svg`, wm);
-    const l = lockup(text, text);
+    const l = lockup({ accent: T.accent, color: T.fg, text: T.fg });
     const lsvg = svg(l.width, l.height, l.body);
     put(`lockup/baseup-lockup-for-${name}-bg.svg`, lsvg);
     put(`lockup/baseup-lockup-for-${name}-bg.png`, await rasterize(lsvg, l.width * 2, l.height * 2));

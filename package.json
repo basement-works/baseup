@@ -2,7 +2,7 @@
   "name": "Baseup",
   "productName": "Baseup",
   "version": "1.8.2",
-  "description": "Baseup by Basement Works - backup otomatis database & folder ke komputer, server (SMB/SFTP), atau cloud S3",
+  "description": "Back it up with Baseup!",
   "main": "src/main.js",
   "repository": "github:basement-works/baseup",
   "author": "Basement Works",

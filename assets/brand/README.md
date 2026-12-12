@@ -6,14 +6,14 @@ Semua aset dibuat dari satu skrip. Untuk mengubah logo atau warna, edit `scripts
 pnpm brand
 ```
 
-Perintah itu juga memperbarui ikon aplikasi (`assets/icon.ico`, `icon.png`, `tray*.png`, `logo.svg`).
+Perintah itu juga memperbarui ikon aplikasi (`assets/icon.ico`, `icon.png`, `tray*.png`, `logo.svg`). Bentuk mark sama persis dengan situs web (`web/src/components/brand/mark.tsx`, `web/src/app/icon.svg`).
 
 ## Isi folder
 
 | Folder | File | Dipakai untuk |
 |---|---|---|
-| `logo/` | `baseup-logo.svg`, `baseup-logo-{32…1024}.png` | Logo utama (tile gunmetal) |
-| `logo/` | `baseup-mark-for-dark-bg.*`, `baseup-mark-for-light-bg.*` | Simbol database, latar transparan |
+| `logo/` | `baseup-logo.svg`, `baseup-logo-{32…1024}.png` | Logo utama (tile hitam, sama dengan ikon aplikasi) |
+| `logo/` | `baseup-mark-for-dark-bg.*`, `baseup-mark-for-light-bg.*` | Mark tiga lapisan, latar transparan |
 | `lockup/` | `baseup-lockup-for-{dark,light}-bg.*` | Simbol + tulisan Baseup, latar transparan |
 | `lockup/` | `baseup-wordmark-for-{dark,light}-bg.svg` | Tulisan Baseup saja |
 | `banner/` | `baseup-readme-banner-{dark,light}.*` | Banner atas README (1280×320, PNG 2×) |
@@ -47,16 +47,19 @@ Social preview dipasang di GitHub lewat **Settings → General → Social previe
 
 | Nama | Hex | Peran |
 |---|---|---|
-| Gunmetal | `#1d1f23` | Tile logo, latar gelap, teks di latar terang |
-| Steel | `#eceae6` | Badan silinder dan teks di latar gelap |
-| Signal orange | `#ff5a1f` | Tutup silinder, satu-satunya aksen |
-| Paper | `#f6f2ea` | Latar banner terang |
+| Ink | `#0a0a0a` | Tile logo, teks di latar terang |
+| Paper | `#ffffff` | Latar terang |
+| Night | `#0a0a0b` | Latar gelap |
+| Snow | `#ededed` | Teks dan lapisan mark di latar gelap |
+| Orange | `#ff4500` (terang) / `#ff5a1f` (gelap & tile) | Lapisan atas mark, satu-satunya aksen |
 
 ## Aturan singkat
 
 - Nama produk ditulis **Baseup**, bukan BaseUp atau BASEUP.
-- Simbol adalah silinder database: dua irisan dan tutup oranye yang sedikit terangkat. Tutup selalu oranye.
+- Mark terdiri dari tiga lapisan isometrik di grid 32×32 dengan garis 2.5: dua lapisan bawah (basis/data) berupa garis, lapisan atas terisi oranye ("up"). Lapisan atas selalu oranye.
+- Ikon 16 px digambar per piksel (`tile16()` di skrip) agar tetap tajam di tray; 20–24 px memakai varian dengan mark lebih besar.
+- Wordmark: Geist semibold, tracking -0.035em; di lockup, mark 22 : celah 8 : teks 17.
 - Jangan menambah gradien, bayangan, atau outline pada logo.
-- Beri ruang kosong di sekeliling simbol minimal setinggi tutup silinder.
+- Beri ruang kosong di sekeliling mark minimal setinggi satu lapisan.
 
 Font: Geist & Geist Mono (SIL Open Font License), `assets/fonts/OFL-LICENSE.txt`.
