@@ -97,7 +97,10 @@ async function runDatabaseJob(job, cfg, ctx) {
           writer = new DumpWriter(out.writePath);
           const zip = new ZipWriter(writer, { password });
           const st = await fs.promises.stat(plain);
-          await zip.addFile(plain, path.basename(plain).replace(/^\d+-\d+-/, ""), { size: st.size, mtimeMs: st.mtimeMs, signal: ctx.signal });
+          const added = await zip.addFile(plain, path.basename(plain).replace(/^\d+-\d+-/, ""), { size: st.size, mtimeMs: st.mtimeMs, signal: ctx.signal });
+          // Arsip tanpa isi utuh tetap lolos verifikasi ZIP: tolak di sini.
+          if (!added.ok || added.partial || added.bytes !== st.size)
+            throw new Error(`Gagal mengenkripsi dump: ${added.error || `hanya ${added.bytes} dari ${st.size} byte terbaca`}`);
           await zip.finish();
           await writer.close();
           item.encrypted = true;

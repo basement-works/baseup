@@ -85,7 +85,12 @@ async function openOutput(target, dir, fileName, prefix, opts = {}) {
         // Isi sudah diperiksa sebelum diunggah; di server cukup dicocokkan ukurannya.
         const remote = (await target.listFiles(dir)).find((f) => f.name === fileName);
         if (!remote) throw new Error("Verifikasi gagal: file tidak ditemukan di lokasi simpan setelah diunggah");
-        if (remote.size !== undefined && remote.size !== size) throw new Error(`Verifikasi gagal: ukuran di lokasi simpan ${remote.size} byte, seharusnya ${size} byte`);
+        if (remote.size !== undefined && remote.size !== size) {
+          // File rusak jangan dibiarkan: namanya cocok dengan pola retensi, sehingga bisa
+          // ikut dihitung dan menggeser backup lama yang masih bagus.
+          await Promise.resolve(target.remove(finalPath)).catch(() => {});
+          throw new Error(`Verifikasi gagal: ukuran di lokasi simpan ${remote.size} byte, seharusnya ${size} byte`);
+        }
         this.verification = { ...local, remoteSize: remote.size };
       }
       return size;

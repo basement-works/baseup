@@ -399,6 +399,24 @@ async function restoreSqlite({ conn, db, file, mode, sqlitePath, password, signa
 }
 
 
+// Baris yang membuat/berpindah database diabaikan: database tujuan dipilih pengguna.
+// Memakai dekoder streaming agar karakter UTF-8 multi-byte yang terbelah di batas
+// potongan data tidak berubah menjadi U+FFFD.
+function pgDumpFilter() {
+  let rest = "";
+  const decoder = new TextDecoder("utf-8");
+  return new Transform({
+    transform(chunk, _e, cb) {
+      const lines = (rest + decoder.decode(chunk, { stream: true })).split("\n");
+      rest = lines.pop();
+      cb(null, lines.filter((l) => !/^(DROP DATABASE|CREATE DATABASE|ALTER DATABASE \S+ OWNER|\\connect)\b/i.test(l)).join("\n") + "\n");
+    },
+    flush(cb) {
+      cb(null, rest + decoder.decode());
+    },
+  });
+}
+
 // ====================================================================
 // PostgreSQL (memakai psql dari PostgreSQL client tools)
 // ====================================================================
@@ -426,18 +444,7 @@ async function restorePostgres({ conn, file, mode, dbName, password, signal, pro
   }
   const src = await sqlSource(file, { password, signal, onRead: (read, total) => progress({ phase: "restore", read, total }) });
   try {
-    // Baris yang membuat/berpindah database diabaikan: database tujuan dipilih pengguna.
-    let rest = "";
-    const filter = new Transform({
-      transform(chunk, _e, cb) {
-        const lines = (rest + chunk.toString("utf8")).split("\n");
-        rest = lines.pop();
-        cb(null, lines.filter((l) => !/^(DROP DATABASE|CREATE DATABASE|ALTER DATABASE \S+ OWNER|\\connect)\b/i.test(l)).join("\n") + "\n");
-      },
-      flush(cb) {
-        cb(null, rest);
-      },
-    });
+    const filter = pgDumpFilter();
     const child = spawn(exe, ["-X", "-q", "-v", "ON_ERROR_STOP=1", `--host=${conn.host || "127.0.0.1"}`, `--port=${Number(conn.port) || 5432}`, `--username=${conn.user}`, `--dbname=${dbName}`, "-f", "-"], {
       env: { ...process.env, PGPASSWORD: conn.password || "", PGSSLMODE: conn.ssl ? "require" : "prefer" },
       windowsHide: true,
@@ -525,4 +532,4 @@ function safeJoin(base, rel) {
   return out;
 }
 
-module.exports = { SqlSplitter, restoreMysql, restoreSqlite, restorePostgres, restoreFolder, safeJoin, SAFETY_DIR };
+module.exports = { SqlSplitter, pgDumpFilter, restoreMysql, restoreSqlite, restorePostgres, restoreFolder, safeJoin, SAFETY_DIR };

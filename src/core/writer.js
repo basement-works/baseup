@@ -2,7 +2,6 @@
 // Output writer dengan dukungan gzip dan backpressure.
 const fs = require('fs');
 const zlib = require('zlib');
-const { once } = require('events');
 const { finished } = require('stream/promises');
 
 class DumpWriter {
@@ -25,10 +24,33 @@ class DumpWriter {
     if (this.error) throw this.error;
     this.bytes += Buffer.byteLength(chunk);
     if (!this.out.write(chunk)) {
-      // once() menolak promise bila stream memancarkan 'error'.
-      await once(this.out, 'drain');
+      await this._drain();
       if (this.error) throw this.error;
     }
+  }
+
+  // Tunggu 'drain' dari stream keluaran. Pada mode gzip, error file tujuan (disk penuh,
+  // share terputus) tidak diteruskan ke stream gzip, sehingga 'drain' tidak akan pernah
+  // datang: error/close dari file juga harus menghentikan penantian.
+  _drain() {
+    return new Promise((resolve, reject) => {
+      const streams = this.out === this.file ? [this.file] : [this.out, this.file];
+      const cleanup = () => {
+        this.out.off('drain', onDrain);
+        for (const st of streams) {
+          st.off('error', onError);
+          st.off('close', onClose);
+        }
+      };
+      const onDrain = () => { cleanup(); resolve(); };
+      const onError = (e) => { cleanup(); reject(e); };
+      const onClose = () => { cleanup(); reject(this.error || new Error('Stream tujuan tertutup sebelum dump selesai')); };
+      this.out.on('drain', onDrain);
+      for (const st of streams) {
+        st.on('error', onError);
+        st.on('close', onClose);
+      }
+    });
   }
 
   async close() {

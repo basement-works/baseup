@@ -7,6 +7,7 @@ const os = require("os");
 const path = require("path");
 const { execFile } = require("child_process");
 const store = require("./core/store");
+const acl = require("./core/acl");
 
 const TASK_PATH = "\\Baseup\\";
 const TASK_NAME = "BackupAgent";
@@ -114,6 +115,10 @@ async function install(app) {
   if (process.platform !== "win32")
     return { ok: false, error: "Hanya didukung di Windows." };
   const { exe, args } = agentCommand(app);
+  // Folder data hanya untuk SYSTEM, Administrators dan user yang memasang service ini.
+  // (Dulu: Modify untuk semua user -> siapa pun bisa mengubah config yang dijalankan SYSTEM.)
+  const userSid = await acl.currentUserSid();
+  if (!userSid) return { ok: false, error: "Tidak bisa menentukan akun Windows yang sedang dipakai." };
   const argStr = args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ");
   store.ensureDirs();
   const body = `
@@ -129,7 +134,7 @@ try {
   $sd = $t.GetSecurityDescriptor(0xF)
   if ($sd -notmatch '\\(A;;GRGX;;;AU\\)') { $t.SetSecurityDescriptor($sd + '(A;;GRGX;;;AU)', 0) }
 } catch {}
-icacls ${q(store.DATA_DIR)} /grant '*S-1-5-32-545:(OI)(CI)M' /T /Q | Out-Null
+${acl.lockdownPs(store.DATA_DIR, userSid, q)}
 Start-ScheduledTask -TaskPath ${q(TASK_PATH)} -TaskName ${q(TASK_NAME)}
 `;
   return runElevated(body);

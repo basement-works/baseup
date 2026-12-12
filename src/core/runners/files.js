@@ -173,10 +173,15 @@ async function runMirror(job, cfg, ctx, scanned, warn, loc) {
       }
       for (const d of src.emptyDirs) await fs.promises.mkdir(path.join(target, ...d.split("/")), { recursive: true });
       if (opt.mirrorDelete) {
-        const keep = new Set(src.files.map((f) => (process.platform === "win32" ? f.rel.toLowerCase() : f.rel)));
+        const norm = (r) => (process.platform === "win32" ? r.toLowerCase() : r);
+        const keep = new Set(src.files.map((f) => norm(f.rel)));
+        // Bagian sumber yang gagal dibaca (terkunci, akses ditolak, jaringan putus) bukan
+        // berarti terhapus: salinannya di tujuan dibiarkan apa adanya.
+        const unreadable = (src.unreadable || []).map((u) => ({ rel: norm(u.rel), dir: u.dir }));
+        const protectedRel = (key) => unreadable.some((u) => (u.dir ? !u.rel || key.startsWith(u.rel + "/") : key === u.rel));
         for (const rel of await walkDest(target)) {
-          const key = process.platform === "win32" ? rel.toLowerCase() : rel;
-          if (keep.has(key) || excluded(rel, false)) continue;
+          const key = norm(rel);
+          if (keep.has(key) || excluded(rel, false) || protectedRel(key)) continue;
           try {
             await fs.promises.unlink(path.join(target, ...rel.split("/")));
             item.deleted++;

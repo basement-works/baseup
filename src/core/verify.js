@@ -11,7 +11,11 @@ const { pipeline } = require("stream/promises");
 const { Writable } = require("stream");
 const { openZip } = require("./unzip");
 
-const DUMP_END = [/-- Dump selesai:/, /-- PostgreSQL database dump complete/, /-- Dump completed/];
+const DUMP_END = [
+  /-- Dump selesai:/,
+  /-- PostgreSQL database dump complete/,
+  /-- Dump completed/,
+];
 
 // Menampung N byte terakhir dari aliran data.
 class Tail extends Writable {
@@ -22,13 +26,17 @@ class Tail extends Writable {
   }
   _write(chunk, _enc, cb) {
     this.buf = Buffer.concat([this.buf, chunk]);
-    if (this.buf.length > this.n) this.buf = this.buf.subarray(this.buf.length - this.n);
+    if (this.buf.length > this.n)
+      this.buf = this.buf.subarray(this.buf.length - this.n);
     cb();
   }
 }
 
 const assertDumpEnd = (tail) => {
-  if (!DUMP_END.some((re) => re.test(tail.buf.toString("utf8")))) throw new Error("dump SQL tidak lengkap (penanda akhir dump tidak ditemukan)");
+  if (!DUMP_END.some((re) => re.test(tail.buf.toString("utf8"))))
+    throw new Error(
+      "dump SQL tidak lengkap (penanda akhir dump tidak ditemukan)",
+    );
 };
 
 async function verifySql(file, gz, signal) {
@@ -46,13 +54,23 @@ async function verifyZip(file, { signal, password, sqlInside = false } = {}) {
     for (const e of z.entries) {
       if (signal && signal.aborted) throw new Error("Dibatalkan");
       if (e.dir) continue;
-      const sink = sqlInside && /\.sql$/i.test(e.name) ? new Tail() : new Writable({ write: (_c, _e, cb) => cb() });
+      const sink =
+        sqlInside && /\.sql$/i.test(e.name)
+          ? new Tail()
+          : new Writable({ write: (_c, _e, cb) => cb() });
       try {
-        await pipeline(...(await z.stream(e, { password })), sink, signal ? { signal } : {});
+        await pipeline(
+          ...(await z.stream(e, { password })),
+          sink,
+          signal ? { signal } : {},
+        );
       } catch (err) {
         if (signal && signal.aborted) throw new Error("Dibatalkan");
-        if (err.code === "BAD_PASSWORD" || err.code === "NEED_PASSWORD") throw err;
-        throw new Error(`ZIP rusak: isi "${e.name}" tidak bisa dibaca (${err.message})`);
+        if (err.code === "BAD_PASSWORD" || err.code === "NEED_PASSWORD")
+          throw err;
+        throw new Error(
+          `ZIP rusak: isi "${e.name}" tidak bisa dibaca (${err.message})`,
+        );
       }
       if (sink instanceof Tail) assertDumpEnd(sink);
     }
@@ -69,13 +87,24 @@ async function verifyFile(file, signal, { password } = {}) {
     if (!size) throw new Error("file kosong");
     const name = file.toLowerCase().replace(/\.part$/, "");
     let extra = {};
-    if (name.endsWith(".zip")) extra = await verifyZip(file, { signal, password, sqlInside: name.endsWith(".sql.zip") });
-    else if (name.endsWith(".sql.gz")) extra = await verifySql(file, true, signal);
-    else if (name.endsWith(".sql")) extra = await verifySql(file, false, signal);
+    if (name.endsWith(".zip"))
+      extra = await verifyZip(file, {
+        signal,
+        password,
+        sqlInside: name.endsWith(".sql.zip"),
+      });
+    else if (name.endsWith(".sql.gz"))
+      extra = await verifySql(file, true, signal);
+    else if (name.endsWith(".sql"))
+      extra = await verifySql(file, false, signal);
     return { ok: true, error: null, size, checkedAt, ...extra };
   } catch (e) {
     if (signal && signal.aborted) throw new Error("Dibatalkan");
-    return { ok: false, error: e.code === "ENOENT" ? "file tidak ditemukan" : e.message, checkedAt };
+    return {
+      ok: false,
+      error: e.code === "ENOENT" ? "file tidak ditemukan" : e.message,
+      checkedAt,
+    };
   }
 }
 

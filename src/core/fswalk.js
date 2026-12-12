@@ -43,7 +43,8 @@ function compileExcludes(patterns) {
 // Memindai satu folder sumber. Hasil: { files:[{abs, rel, size, mtimeMs}], emptyDirs:[rel], totalBytes, warnings:[] }
 async function scan(root, excludes, { signal, onProgress, limit = Infinity } = {}) {
   const excluded = compileExcludes(excludes);
-  const out = { files: [], emptyDirs: [], totalBytes: 0, warnings: [], truncated: false };
+  // unreadable: entri yang gagal dibaca. Pemanggil (mis. mirror) tidak boleh menganggapnya terhapus.
+  const out = { files: [], emptyDirs: [], totalBytes: 0, warnings: [], unreadable: [], truncated: false };
   const st = await fs.promises.stat(root);
   if (!st.isDirectory()) {
     out.files.push({ abs: root, rel: path.basename(root), size: st.size, mtimeMs: st.mtimeMs });
@@ -61,6 +62,7 @@ async function scan(root, excludes, { signal, onProgress, limit = Infinity } = {
       entries = await fs.promises.readdir(absDir, { withFileTypes: true });
     } catch (e) {
       out.warnings.push(`${relDir || "."}: tidak bisa dibaca (${e.code || e.message})`);
+      out.unreadable.push({ rel: relDir, dir: true });
       continue;
     }
     let kept = 0;
@@ -85,6 +87,7 @@ async function scan(root, excludes, { signal, onProgress, limit = Infinity } = {
       stats.forEach((s, k) => {
         if (s instanceof Error) {
           out.warnings.push(`${part[k]}: ${s.code || s.message}`);
+          out.unreadable.push({ rel: part[k], dir: false });
           return;
         }
         out.files.push({ abs: path.join(root, part[k]), rel: part[k], size: s.size, mtimeMs: s.mtimeMs });

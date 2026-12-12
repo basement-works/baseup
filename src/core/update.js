@@ -15,12 +15,23 @@ const FEED = "latest.yml";
 const USER_AGENT = "Baseup-Updater";
 
 // ---------- Sumber ----------
+// Installer dijalankan sebagai Administrator, dan hash-nya berasal dari feed yang sama:
+// lewat HTTP biasa, siapa pun di jaringan bisa mengganti keduanya. Wajib HTTPS
+// (kecuali localhost, untuk pengujian).
+function assertSecureUrl(url) {
+  const u = new URL(url);
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && local))
+    throw new Error("Sumber update harus memakai HTTPS agar file update tidak bisa diganti di jaringan.");
+}
+
 function parseSource(raw) {
   const s = String(raw || "").trim();
   if (!s) throw new Error("Sumber update belum diatur.");
   const gh = /^(?:github:|https?:\/\/github\.com\/)([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i.exec(s);
   if (gh) return { type: "github", owner: gh[1], repo: gh[2], label: `GitHub ${gh[1]}/${gh[2]}` };
   if (/^https?:\/\//i.test(s)) {
+    assertSecureUrl(s);
     const feed = /\.ya?ml$/i.test(s) ? s : `${s.replace(/\/+$/, "")}/${FEED}`;
     return { type: "url", feed, label: new URL(feed).host };
   }
@@ -126,6 +137,7 @@ async function checkForUpdate(rawSource, currentVersion, { fetchImpl = fetch } =
     }
     const feed = parseFeed(text);
     const location = src.type === "url" ? new URL(feed.file.url, src.feed).href : path.join(path.dirname(src.feed), feed.file.url);
+    if (src.type === "url") assertSecureUrl(location);
     info = { ...feed, location, kind: src.type };
   }
   return {

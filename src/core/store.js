@@ -84,8 +84,28 @@ function getKey() {
     cachedKey = Buffer.from(fs.readFileSync(P.key, "utf8").trim(), "hex");
     if (cachedKey.length === 32) return cachedKey;
   } catch {}
-  cachedKey = crypto.randomBytes(32);
-  fs.writeFileSync(P.key, cachedKey.toString("hex"));
+  // Dibuat eksklusif ("wx"): bila desktop & agent membuat kunci bersamaan, yang kalah
+  // memakai kunci pemenang (bukan menimpanya, yang membuat password tak bisa dibuka).
+  const fresh = crypto.randomBytes(32);
+  try {
+    fs.writeFileSync(P.key, fresh.toString("hex"), { flag: "wx" });
+    cachedKey = fresh;
+    return cachedKey;
+  } catch (e) {
+    if (e.code !== "EEXIST") throw e;
+  }
+  // Pemenang mungkin belum selesai menulis: coba baca beberapa kali.
+  for (let i = 0; i < 10; i++) {
+    const existing = Buffer.from(fs.readFileSync(P.key, "utf8").trim(), "hex");
+    if (existing.length === 32) return (cachedKey = existing);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  }
+  // Benar-benar rusak: simpan salinannya, lalu buat kunci baru.
+  const broken = `${P.key}.rusak-${Date.now()}`;
+  fs.renameSync(P.key, broken);
+  log(`secret.key rusak, dipindah ke ${broken}; password tersimpan perlu diisi ulang`);
+  fs.writeFileSync(P.key, fresh.toString("hex"), { flag: "wx" });
+  cachedKey = fresh;
   return cachedKey;
 }
 

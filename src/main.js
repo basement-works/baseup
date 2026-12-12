@@ -18,7 +18,7 @@ if (!app.requestSingleInstanceLock()) {
   return;
 }
 
-const { nativeTheme, powerMonitor } = require("electron");
+const { nativeTheme, powerMonitor, dialog } = require("electron");
 const store = require("./core/store");
 const { BackupEngine } = require("./core/engine");
 const { state } = require("./main/state");
@@ -62,8 +62,30 @@ app.on("will-quit", () => {
   if (state.engine) state.engine.release();
 });
 
+// Folder data dikunci untuk satu user Windows (lihat core/acl.js). User lain di
+// komputer yang sama mendapat pesan jelas, bukan aplikasi kosong yang menimpa config.
+function dataDirDenied() {
+  try {
+    store.ensureDirs();
+    if (fs.existsSync(store.P.config)) fs.readFileSync(store.P.config);
+    return false;
+  } catch (e) {
+    return e.code === "EPERM" || e.code === "EACCES";
+  }
+}
+
 app.whenReady().then(() => {
-  store.ensureDirs();
+  if (dataDirDenied()) {
+    dialog.showErrorBox(
+      "Baseup dipakai akun lain",
+      `Baseup di komputer ini dikelola oleh akun Windows lain, jadi akun ini tidak bisa membuka data backup-nya (${store.DATA_DIR}).\n\nMasuk dengan akun pemilik Baseup, atau minta Administrator memberi akses.`,
+    );
+    app.quit();
+    return;
+  }
+  require("./core/acl")
+    .secureForCurrentUser()
+    .catch((e) => store.log("secureForCurrentUser", e));
   const cfg = store.loadConfig();
   if (!fs.existsSync(store.P.config)) store.saveConfig(cfg);
   applyLoginItem(cfg.settings.startWithWindows);

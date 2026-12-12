@@ -4,9 +4,13 @@
 // atau langsung lewat Node: `node src/agent.js`.
 const { BackupEngine } = require("./core/engine");
 const store = require("./core/store");
+const acl = require("./core/acl");
 
 function runAgent() {
   const engine = new BackupEngine({ mode: "agent" });
+  store.ensureDirs();
+  // Instalasi lama memberi semua user hak ubah folder data: perketat dulu.
+  acl.repairFromAgent().catch((e) => store.log("repairFromAgent", e));
   engine.start();
   const shutdown = async () => {
     store.log("Agent berhenti");
