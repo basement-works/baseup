@@ -15,12 +15,14 @@ export type Release = {
 
 export const releases: Release[] = [
   {
-    version: null,
-    date: null,
+    version: "1.8.3",
+    date: "2026-12-29",
     title: { en: "Safer data, stricter permissions", id: "Data lebih aman, izin lebih ketat" },
     changes: [
       { kind: "security", text: { en: "The data folder is now readable only by SYSTEM, Administrators and the owner's Windows account.", id: "Folder data kini hanya bisa dibaca SYSTEM, Administrators, dan akun Windows pemiliknya." } },
       { kind: "security", text: { en: "Updates are downloaded over HTTPS only.", id: "Update hanya diunduh lewat HTTPS." } },
+      { kind: "security", text: { en: "Electron 45 and patched database and SFTP libraries.", id: "Electron 45, serta library database dan SFTP yang sudah ditambal." } },
+      { kind: "improved", text: { en: "New logo and a cleaner look that matches the website.", id: "Logo baru dan tampilan lebih rapi, senada dengan situs." } },
       { kind: "fixed", text: { en: "Mirror mode no longer deletes target files when a source folder can't be read.", id: "Mode mirror tidak lagi menghapus file di tujuan saat folder sumber tidak bisa dibaca." } },
       { kind: "fixed", text: { en: "An encrypted database backup now fails loudly instead of saving an incomplete archive.", id: "Backup database terenkripsi kini gagal dengan jelas, bukan menyimpan arsip yang tidak lengkap." } },
       { kind: "fixed", text: { en: "A full disk during a compressed backup no longer leaves the run hanging.", id: "Disk penuh saat backup terkompresi tidak lagi membuat proses menggantung." } },

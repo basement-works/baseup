@@ -1,7 +1,7 @@
 export const site = {
   name: "Baseup",
   maker: "Basement Works",
-  version: "1.8.2",
+  version: "1.8.3",
   repo: "https://github.com/basement-works/baseup",
   download: "https://github.com/basement-works/baseup/releases/latest",
   url:

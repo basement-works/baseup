@@ -10,7 +10,7 @@
 
 <p align="center">
   <img alt="Windows 10 | 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1d1f23?style=flat-square">
-  <img alt="Versi 1.8.2" src="https://img.shields.io/badge/versi-1.8.2-ff5a1f?style=flat-square">
+  <img alt="Versi 1.8.3" src="https://img.shields.io/badge/versi-1.8.3-ff5a1f?style=flat-square">
   <img alt="Electron 44" src="https://img.shields.io/badge/Electron-44-1d1f23?style=flat-square">
   <img alt="Lisensi MIT" src="https://img.shields.io/badge/lisensi-MIT-1d1f23?style=flat-square">
 </p>
