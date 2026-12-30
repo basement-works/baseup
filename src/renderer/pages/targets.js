@@ -4,7 +4,7 @@
 
 // ====================================================================
 function pageTargets() {
-  let html = head("Lokasi simpan", "Ke mana backup pergi: komputer ini, server di jaringan, SFTP, atau cloud.", `<button class="btn pri" data-act="new-target">${I("plus", "s")}Lokasi baru</button>`);
+  let html = head("Lokasi simpan", "", `<button class="btn pri" data-act="new-target">${I("plus", "s")}Lokasi baru</button>`);
   const list = cfg().targets || [];
   const used = (id) => cfg().jobs.filter((j) => (j.targetId || null) === id);
   const row = (t, builtIn) => {
@@ -26,7 +26,7 @@ function pageTargets() {
     ${list.map((t) => row(t, false)).join("")}
   </div></div>`;
   if (!list.length) {
-    html += `<div class="callout info" style="margin-top:16px">${I("info", "s")}<div class="grow"><b>Simpan backup ke server atau cloud.</b> Tambahkan Network share (server Windows/NAS di kantor), server SFTP (Linux/VPS), S3-compatible storage (AWS, R2, MinIO, Wasabi, B2), Google Drive, atau OneDrive.</div><button class="btn xs" data-act="new-target">${I("plus", "xs")}Lokasi baru</button></div>`;
+    html += `<div class="callout info" style="margin-top:16px">${I("info", "s")}<div class="grow"><b>Tambahkan salinan di luar komputer ini.</b> Bisa ke NAS, server, atau cloud.</div><button class="btn xs" data-act="new-target">${I("plus", "xs")}Lokasi baru</button></div>`;
   }
   return html;
 }
@@ -47,7 +47,8 @@ Object.assign(ACTIONS, {
     el.innerHTML = `<span class="spin" style="width:11px;height:11px"></span>Tes`;
     try {
       const r = await api.testTarget({ targetId: el.dataset.id });
-      toast(`Terhubung · ${r.info} · ${r.ms} ms`);
+      if (r.ok) toast(`Terhubung · ${r.info} · ${r.ms} ms`);
+      else openTargetModal(targetById(el.dataset.id), null, r); // server berubah: jelaskan di dialog
     } catch (e) {
       toast(e.message, "err");
     }

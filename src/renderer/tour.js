@@ -12,63 +12,55 @@ const TOUR_STEPS = [
     page: "overview",
     icon: "home",
     title: "Ringkasan",
-    body: "Pusat kendali. Jadwal berikutnya, backup yang lagi jalan, dan apa pun yang butuh perhatianmu.",
-    how: ["Pastikan semua jadwal masih hijau", "Ada yang merah? Klik untuk lihat penyebabnya"],
+    body: "Kondisi semua backup dalam satu layar.",
   },
   {
     sel: '#nav [data-id="connections"]',
     page: "connections",
     icon: "plug",
     title: "Sumber database",
-    body: "Daftarkan database yang mau diamankan: MySQL, MariaDB, PostgreSQL, atau SQLite.",
-    how: ["Klik Koneksi baru", "Isi host, user, password (atau pilih file SQLite)", "Tes koneksi, lalu Simpan"],
+    body: "Database yang mau dibackup: MySQL, PostgreSQL, atau SQLite.",
   },
   {
     sel: '#nav [data-id="targets"]',
     page: "targets",
     icon: "hdd",
     title: "Lokasi simpan",
-    body: "Tujuan akhir backup. Bawaannya komputer ini, tapi bisa juga server kantor, SFTP, S3, Google Drive, atau OneDrive.",
-    how: ["Klik Lokasi baru, pilih jenisnya", "Google Drive / OneDrive? Klik Hubungkan akun", "Pilih folder tujuan langsung dari wizard jadwal"],
+    body: "Tempat menyimpan backup. Bawaannya komputer ini.",
   },
   {
     sel: '#nav [data-id="db"]',
     page: "db",
     icon: "db",
     title: "Backup database",
-    body: "Jadwal otomatis yang menghasilkan file .sql utuh, struktur plus data. Satu database atau semuanya sekaligus.",
-    how: ["Klik Jadwal baru", "Pilih koneksi dan database", "Atur jadwal: harian, mingguan, interval…", "Pilih lokasi simpan & retensi, lalu Simpan"],
+    body: "Jadwal backup untuk database.",
   },
   {
     sel: '#nav [data-id="files"]',
     page: "files",
     icon: "folder",
     title: "Backup folder & file",
-    body: "Amankan folder aplikasi seperti htdocs XAMPP atau folder upload. Jadi arsip ZIP bertanggal, atau mirror 1:1.",
-    how: ["Klik Jadwal baru", "Tambah folder sumber dan pengecualian", "Pilih Arsip ZIP atau Mirror, lalu atur jadwal"],
+    body: "Jadwal backup untuk folder.",
   },
   {
     sel: '#nav [data-id="history"]',
     page: "history",
     icon: "history",
     title: "Riwayat",
-    body: "Semua backup tercatat: lokasi file, ukuran, durasi, hasil verifikasi, dan alasannya kalau gagal.",
-    how: ["Klik baris untuk detail per database / folder", "Pakai Verifikasi untuk memeriksa ulang file lama"],
+    body: "Semua backup yang pernah berjalan, dan tempat me-restore.",
   },
   {
     sel: "#topbar .bell",
     icon: "bell",
     title: "Notifikasi",
-    body: "Kabar baik dan kabar buruk: backup sukses atau gagal, koneksi putus, jadwal terlewat, disk hampir penuh.",
-    how: ["Klik lonceng untuk lihat semuanya", "Atur notifikasi Windows di Pengaturan"],
+    body: "Kabar saat backup selesai atau bermasalah.",
   },
   {
     sel: "#side-foot .nav button",
     page: "settings",
     icon: "settings",
     title: "Pengaturan",
-    body: "Atur cara Baseup bekerja: di tray atau sebagai Service Windows (jalan tanpa login), password aplikasi, dan tema.",
-    how: ["Di server? Pasang Service Windows", "Pasang password supaya aplikasi terkunci saat dibuka"],
+    body: "Tema, password aplikasi, dan mode server.",
   },
   { kind: "finish" },
 ];
@@ -144,7 +136,6 @@ const Tour = {
       <div class="tour-h"><span class="tour-ic">${I(st.icon, "s")}</span><div class="grow"><div class="tour-k">Langkah ${Tour.i} dari ${Tour.spots}</div><h3>${esc(st.title)}</h3></div>
         <button class="btn xs icon ghost" data-tour="skip" title="Tutup tur (Esc)">${I("x", "s")}</button></div>
       <p>${esc(st.body)}</p>
-      <div class="tour-how"><div class="tour-k">Cara pakai</div><ol>${st.how.map((h, k) => `<li style="--d:${120 + k * 70}ms">${esc(h)}</li>`).join("")}</ol></div>
       <div class="tour-f">${Tour.dots()}<span class="grow"></span>
         <button class="btn sm ghost" data-tour="back">Kembali</button>
         <button class="btn sm pri" data-tour="next">${Tour.i === Tour.spots ? "Selesai" : "Lanjut"}${I("right", "xs")}</button></div>`;
@@ -154,15 +145,15 @@ const Tour = {
     if (st.kind === "welcome") {
       return `
         ${Tour.art()}
-        <h2>Kenalan dulu sama Baseup</h2>
-        <p>Baseup mem-backup database dan folder sesuai jadwal, lalu menyimpannya di komputer ini, server kantor, atau cloud. Tur ini cuma satu menit.</p>
+        <h2>Selamat datang di Baseup</h2>
+        <p>Backup database dan folder yang berjalan sendiri.</p>
         <div class="tour-flow"><span>${I("db", "s")}Pilih sumber</span>${I("right", "xs")}<span>${I("clock", "s")}Atur jadwal</span>${I("right", "xs")}<span>${I("hdd", "s")}Beres</span></div>
         <div class="tour-f c"><button class="btn ghost" data-tour="skip">Lewati</button><button class="btn pri" data-tour="next">Mulai tur${I("right", "xs")}</button></div>`;
     }
     return `
       <div class="tour-done">${I("check")}</div>
-      <h2>Siap tempur.</h2>
-      <p>Mulai dari sumber yang mau diamankan. Checklist <b>Mulai cepat</b> di Ringkasan menemanimu sampai backup pertama sukses. Lupa sesuatu? Tombol <b>?</b> di kanan atas membuka tur ini lagi.</p>
+      <h2>Siap dipakai</h2>
+      <p>Mau mulai dari mana?</p>
       <div class="tour-f c"><button class="btn ghost" data-tour="end">Nanti saja</button>
         <button class="btn" data-tour="files">${I("folder", "s")}Backup folder</button>
         <button class="btn pri" data-tour="db">${I("db", "s")}Backup database</button></div>`;

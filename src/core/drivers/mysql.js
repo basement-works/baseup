@@ -3,9 +3,11 @@
 // Engine bawaan menghasilkan full dump SQL (struktur + data + view + trigger +
 // routine + event) tanpa membutuhkan mysqldump. Bila diinginkan, mysqldump
 // resmi juga bisa dipakai.
-const mysql = require('mysql2/promise');
-const { escape } = require('mysql2');
+const net = require('net');
+const mysql = require('mysql2');
+const { escape } = mysql;
 const { findTool, pipeTool } = require('../tools');
+const { sslOptions, mysqldumpSslArgs, verifyServerName } = require('../tls');
 
 const SYSTEM_DBS = ['information_schema', 'performance_schema', 'mysql', 'sys'];
 // Kode tipe kolom numerik (protocol MySQL) -> ditulis tanpa tanda kutip.
@@ -16,20 +18,31 @@ const BATCH_BYTES = 512 * 1024;
 const qi = (name) => '`' + String(name).replace(/`/g, '``') + '`';
 const stripDefiner = (sql) => sql.replace(/\s+DEFINER\s*=\s*(`[^`]*`|'[^']*'|[^\s@]+)@(`[^`]*`|'[^']*'|\S+)/gi, '');
 
-async function connect(c, database) {
-  return mysql.createConnection({
-    host: c.host || '127.0.0.1',
+async function connect(c, database, extra = {}) {
+  const host = c.host || '127.0.0.1';
+  const ssl = sslOptions(c);
+  // mysql2 mencocokkan alamat IP dengan "localhost"; untuk IP dicocokkan sendiri di bawah
+  const checkIp = ssl && ssl.verifyIdentity && net.isIP(host);
+  if (checkIp) ssl.verifyIdentity = false;
+  const conn = mysql.createConnection({
+    host,
     port: Number(c.port) || 3306,
     user: c.user,
     password: c.password || undefined,
     database: database || undefined,
-    ssl: c.ssl ? { rejectUnauthorized: false } : undefined,
+    ssl,
     charset: 'UTF8MB4_GENERAL_CI',
     dateStrings: true,
     supportBigNumbers: true,
     bigNumberStrings: true,
     connectTimeout: 15000,
+    ...extra,
   });
+  // koneksi yang putus saat menganggur jangan menjatuhkan aplikasi; query berikutnya tetap gagal
+  conn.on('error', () => {});
+  if (checkIp) verifyServerName(conn, host);
+  await new Promise((resolve, reject) => conn.connect((e) => (e ? reject(e) : resolve())));
+  return conn.promise();
 }
 
 async function testConnection(c) {
@@ -99,6 +112,9 @@ async function dumpBuiltin(c, db, writer, opt, onProgress, signal) {
   const check = () => { if (signal?.aborted) throw new Error('Dibatalkan'); };
   const w = (s) => writer.write(s);
   try {
+    // Dengan database aktif, SHOW CREATE VIEW tidak menulis nama database asal, sehingga
+    // view bisa dipulihkan ke database mana pun.
+    await conn.query(`USE ${qi(db)}`);
     await conn.query("SET SESSION time_zone = '+00:00'");
     await conn.query('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     await conn.query('START TRANSACTION /*!40100 WITH CONSISTENT SNAPSHOT */');
@@ -288,7 +304,7 @@ async function dumpWithTool(c, db, writer, opt, onProgress, signal, settings) {
     '--default-character-set=utf8mb4', '--complete-insert',
     opt.dropTable ? '--add-drop-table' : '--skip-add-drop-table',
   ];
-  if (c.ssl) args.push('--ssl');
+  args.push(...mysqldumpSslArgs(c, exe));
   if (opt.createDatabase) args.push('--databases');
   args.push(db);
   onProgress({ table: '(mysqldump)', tableIndex: 0, tableCount: 0, rows: 0 });

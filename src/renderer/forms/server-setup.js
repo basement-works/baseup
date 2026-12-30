@@ -80,7 +80,7 @@ function openServerSetup(target, onDone) {
       const o = st.o;
       const script = serverScript(o, host || "SERVER");
       return `<div class="modal lg">
-        <div class="m-h"><div class="grow"><h2>Siapkan server ${esc(host)}</h2><p>Buat akun & folder share khusus Baseup di server. Ini cara paling aman dan andal, tanpa perlu membuka partisi admin.</p></div><button class="btn sm icon ghost" data-act="modal-close">${I("x", "s")}</button></div>
+        <div class="m-h"><div class="grow"><h2>Siapkan server ${esc(host)}</h2><p>Buat akun dan folder khusus Baseup di server.</p></div><button class="btn sm icon ghost" data-act="modal-close">${I("x", "s")}</button></div>
         <div class="m-b">
           <div class="setup-step"><span class="n">1</span><div class="grow">
             <div class="lbl">Atur akun & folder</div>
@@ -88,8 +88,8 @@ function openServerSetup(target, onDone) {
               <div class="field"><label>Password</label><div class="ig"><input class="input mono" data-bind="o.password" value="${esc(o.password)}"/><button class="btn icon" data-act="ss-gen" title="Buat password acak">${I("refresh", "s")}</button></div></div></div>
             <div class="row"><div class="field"><label>Folder di server (partisi tujuan)</label><input class="input mono" data-bind="o.folder" value="${esc(o.folder)}" placeholder="D:\\Baseup Backup"/><div class="hint">Mis. <span class="mono">E:\\Backup</span> untuk menyimpan di partisi E.</div></div>
               <div class="field"><label>Nama share</label><input class="input mono" data-bind="o.share" value="${esc(o.share)}"/><div class="hint">Diakses sebagai <span class="mono">\\\\${esc(host)}\\${esc(o.share)}</span></div></div></div>
-            <div class="opt"><div class="grow"><div class="t">Jadikan administrator</div><div class="s">Tidak diperlukan untuk backup. Aktifkan hanya bila akun ini juga dipakai untuk hal lain.</div></div><label class="sw"><input type="checkbox" data-bind="o.admin" ${o.admin ? "checked" : ""}/><span></span></label></div>
-            <div class="opt"><div class="grow"><div class="t">Izinkan admin lokal membuka partisi (C$, D$, …)</div><div class="s">Menonaktifkan pembatasan UAC jarak jauh (LocalAccountTokenFilterPolicy). Mengurangi keamanan server, jadi pakai hanya bila benar-benar perlu.</div></div><label class="sw"><input type="checkbox" data-bind="o.tokenPolicy" ${o.tokenPolicy ? "checked" : ""}/><span></span></label></div>
+            <div class="opt"><div class="grow"><div class="t">Jadikan administrator</div><div class="s">Tidak diperlukan untuk backup.</div></div><label class="sw"><input type="checkbox" data-bind="o.admin" ${o.admin ? "checked" : ""}/><span></span></label></div>
+            <div class="opt"><div class="grow"><div class="t">Izinkan admin lokal membuka partisi (C$, D$, …)</div><div class="s">Mengurangi keamanan server (LocalAccountTokenFilterPolicy). Pakai hanya bila perlu.</div></div><label class="sw"><input type="checkbox" data-bind="o.tokenPolicy" ${o.tokenPolicy ? "checked" : ""}/><span></span></label></div>
           </div></div>
           <div class="setup-step"><span class="n">2</span><div class="grow">
             <div class="lbl">Jalankan skrip ini di server</div>

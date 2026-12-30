@@ -68,7 +68,7 @@ function confirmBox({ title, message, okText = "Lanjutkan", danger = false }) {
 
 const closeBtn = `<button class="btn sm icon ghost" data-act="modal-close" title="Tutup (Esc)">${I("x", "s")}</button>`;
 const sw = (bind, on) => `<label class="sw"><input type="checkbox" data-bind="${bind}" ${on ? "checked" : ""}/><span></span></label>`;
-const optRow = (bind, on, t, s) => `<div class="opt"><div class="grow"><div class="t">${t}</div><div class="s">${s}</div></div>${sw(bind, on)}</div>`;
+const optRow = (bind, on, t, s) => `<div class="opt"><div class="grow"><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ""}</div>${sw(bind, on)}</div>`;
 
 // ====================================================================
 // Modal password aplikasi (mode: set, change, remove)

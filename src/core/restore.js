@@ -15,6 +15,7 @@ const { openZip } = require("./unzip");
 const { DumpWriter } = require("./writer");
 const { stamp, safeName } = require("./util");
 const { findTool } = require("./tools");
+const { pgSslEnv } = require("./tls");
 
 const SAFETY_DIR = () => path.join(store.DATA_DIR, "restore-safety");
 const { quoteIdent: qi } = require("./drivers/mysql");
@@ -34,6 +35,7 @@ class SqlSplitter {
     this.delim = ";";
     this.quote = null;
     this.comment = null; // "line" | "block"
+    this.content = false; // pernyataan saat ini sudah berisi sesuatu selain spasi & komentar
   }
 
   // -> [{ sql, compound }] pernyataan yang sudah lengkap
@@ -67,8 +69,9 @@ class SqlSplitter {
         i++;
         continue;
       }
-      // DELIMITER hanya dikenali di awal pernyataan (MySQL)
-      if (!this.sqlite && (c === "D" || c === "d") && !b.slice(this.start, i).trim()) {
+      // DELIMITER hanya dikenali di awal pernyataan (MySQL); komentar boleh mendahuluinya,
+      // seperti "-- Trigger" di dump Baseup sendiri
+      if (!this.sqlite && (c === "D" || c === "d") && !this.content) {
         if (i + 10 > b.length) break;
         if (/^DELIMITER\s/i.test(b.slice(i, i + 10))) {
           const nl = b.indexOf("\n", i);
@@ -80,6 +83,7 @@ class SqlSplitter {
       }
       if (c === "'" || c === '"' || c === "`") {
         this.quote = c;
+        this.content = true;
         i++;
         continue;
       }
@@ -99,7 +103,9 @@ class SqlSplitter {
         continue;
       }
       if (c === "/" && b[i + 1] === "*") {
+        if (i + 2 >= b.length) break;
         this.comment = "block";
+        if (b[i + 2] === "!") this.content = true; // /*! ... */ dijalankan oleh MySQL
         i += 2;
         continue;
       }
@@ -115,9 +121,11 @@ class SqlSplitter {
           if (!isEmptySql(sql)) out.push({ sql: sql.trim(), compound: this.delim !== ";" });
           i += this.delim.length;
           this.start = i;
+          this.content = false;
           continue;
         }
       }
+      if (c > " ") this.content = true;
       i++;
     }
     // buang bagian yang sudah diproses agar buffer tidak membengkak
@@ -134,7 +142,9 @@ class SqlSplitter {
   }
 }
 
-const stripLead = (sql) => sql.replace(/^(\s*(--[^\n]*\n|\/\*(?!!)[\s\S]*?\*\/))*/, "");
+// Membuang komentar dan baris kosong sebelum pernyataan. Baris kosongnya wajib ikut: tanpa itu
+// "USE `asal`" di file mysqldump lolos dan restore berjalan di database asal.
+const stripLead = (sql) => sql.replace(/^(\s*(--[^\n]*(\n|$)|#[^\n]*(\n|$)|\/\*(?!!)[\s\S]*?\*\/))*\s*/, "");
 const isEmptySql = (sql) =>
   !sql
     .replace(/--[^\n]*/g, "")
@@ -234,6 +244,49 @@ function statementSink(splitter, execBatch, { signal, onStatements, maxBytes = 1
   });
 }
 
+// Dump berisi beberapa database sekaligus (mysqldump --all-databases, pg_dumpall) ditolak:
+// isinya akan tercampur menjadi satu database.
+function singleDatabase() {
+  let first = null;
+  return (name) => {
+    const n = name.trim().replace(/^[`"]|[`"]$/g, "");
+    if (first !== null && n !== first) throw new Error(`File ini berisi beberapa database ("${first}", "${n}"). Baseup hanya bisa memulihkan file berisi satu database.`);
+    first = n;
+  };
+}
+
+// Mengenali jenis database dari awal isi dump; null bila tidak bisa dipastikan.
+function dialectOf(head) {
+  if (/-- PostgreSQL database( cluster)? dump|^\\connect |^SELECT pg_catalog\./m.test(head)) return "postgres";
+  if (/SQL Dump \(SQLite|^PRAGMA foreign_keys/m.test(head)) return "sqlite";
+  if (/Baseup SQL Dump|BaseUp SQL Dump|MySQL dump|MariaDB dump|phpMyAdmin SQL Dump|HeidiSQL|\/\*!\d{5}|ENGINE=\w+/i.test(head)) return "mysql";
+  return null;
+}
+
+// Membaca awal isi dump saja. Sekaligus memastikan password arsip benar SEBELUM ada
+// database yang disentuh.
+async function readSqlHead(file, { password } = {}) {
+  const src = await sqlSource(file, { password });
+  const chunks = [];
+  let size = 0;
+  const done = new Error("cukup");
+  const sink = new Writable({
+    write(chunk, _e, cb) {
+      chunks.push(chunk);
+      size += chunk.length;
+      cb(size >= 65536 ? done : null);
+    },
+  });
+  try {
+    await pipeline(...src.steps, sink);
+  } catch (e) {
+    if (e !== done) throw new Error(`File backup tidak bisa dibaca: ${e.message}`);
+  } finally {
+    await src.close();
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 const sqlError = (e, sql) => {
   const snippet = String(sql || "").replace(/\s+/g, " ").slice(0, 160);
   return new Error(`${e.message}${snippet ? ` — pada: ${snippet}${sql.length > 160 ? "…" : ""}` : ""}`);
@@ -242,7 +295,7 @@ const sqlError = (e, sql) => {
 // ====================================================================
 // Backup pengaman sebelum menimpa
 // ====================================================================
-async function safetyBackup(driver, conn, db, settings) {
+async function safetyBackup(driver, conn, db, settings, progress) {
   fs.mkdirSync(SAFETY_DIR(), { recursive: true });
   const file = path.join(SAFETY_DIR(), `${safeName(String(db).replace(/\.(sqlite3?|db3?|s3db)$/i, ""))}_sebelum-restore_${stamp()}.sql`);
   const w = new DumpWriter(file);
@@ -254,12 +307,19 @@ async function safetyBackup(driver, conn, db, settings) {
     await fs.promises.unlink(file).catch(() => {});
     throw new Error(`Backup pengaman gagal dibuat, restore dibatalkan: ${e.message}`);
   }
+  // dicatat pemanggil: bila restore gagal di tengah, pengguna tahu di mana isi lamanya
+  progress({ safety: file });
   return file;
 }
 
 // ====================================================================
 // MySQL / MariaDB
 // ====================================================================
+// Dump Baseup sampai 1.8.3 menulis view lengkap dengan nama database asal. Dibuang, agar
+// view dibuat di database tujuan dan database asal tidak tersentuh.
+const localView = (sql, origin) =>
+  /^CREATE\s[^(]*?\bVIEW\s/i.test(stripLead(sql)) ? sql.replaceAll(`${qi(origin)}.`, "") : sql;
+
 async function restoreMysql({ conn, file, mode, dbName, password, signal, progress, settings }) {
   const mysql = require("./drivers/mysql");
   const c = await mysql.connect(conn);
@@ -272,7 +332,7 @@ async function restoreMysql({ conn, file, mode, dbName, password, signal, progre
     if (mode === "new" && tables > 0) throw new Error(`Database "${dbName}" sudah ada dan berisi ${tables} tabel. Pilih nama lain, atau pilih mode timpa.`);
     if (mode === "overwrite" && exists) {
       progress({ phase: "safety" });
-      safety = await safetyBackup(mysql, conn, dbName, settings);
+      safety = await safetyBackup(mysql, conn, dbName, settings, progress);
       await c.query(`DROP DATABASE ${qi(dbName)}`);
     }
     await c.query(`CREATE DATABASE IF NOT EXISTS ${qi(dbName)} /*!40100 DEFAULT CHARACTER SET utf8mb4 */`);
@@ -284,33 +344,30 @@ async function restoreMysql({ conn, file, mode, dbName, password, signal, progre
   }
 
   // koneksi kedua untuk eksekusi massal (multi statement)
-  const mysql2 = require("mysql2/promise");
-  const x = await mysql2.createConnection({
-    host: conn.host || "127.0.0.1",
-    port: Number(conn.port) || 3306,
-    user: conn.user,
-    password: conn.password || undefined,
-    database: dbName,
-    ssl: conn.ssl ? { rejectUnauthorized: false } : undefined,
-    charset: "UTF8MB4_GENERAL_CI",
-    multipleStatements: true,
-    connectTimeout: 15000,
-  });
+  const x = await mysql.connect(conn, dbName, { multipleStatements: true });
   const src = await sqlSource(file, { password, signal, onRead: (read, total) => progress({ phase: "restore", read, total }) });
   try {
     await x.query("SET FOREIGN_KEY_CHECKS=0, UNIQUE_CHECKS=0");
+    const single = singleDatabase();
+    let origin = null; // nama database asal di dalam dump
     const exec = async (batch) => {
       const list = [];
       for (const st of batch) {
         const s = st.sql;
-        if (/^USE\s/i.test(stripLead(s))) continue; // database tujuan dipilih pengguna
-        const m = /^CREATE\s+DATABASE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:`(?:``|[^`])+`|\S+)\s*([\s\S]*)$/i.exec(stripLead(s));
+        if (origin === null) origin = (/^-- Database +: (.+)$/m.exec(s) || [])[1]?.trim() || "";
+        const use = /^USE\s+(\S.*)$/i.exec(stripLead(s));
+        if (use) {
+          single(use[1]); // database tujuan dipilih pengguna
+          origin = use[1].trim().replace(/^`|`$/g, "").replace(/``/g, "`");
+          continue;
+        }
+        const m = /^CREATE\s+DATABASE\s+(?:IF\s+NOT\s+EXISTS\s+|\/\*!\d+\s+IF\s+NOT\s+EXISTS\s*\*\/\s*)?(?:`(?:``|[^`])+`|\S+)\s*([\s\S]*)$/i.exec(stripLead(s));
         if (m) {
           // pertahankan charset/collation asli, tapi untuk database tujuan
           if (m[1].trim()) list.push({ sql: `ALTER DATABASE ${qi(dbName)} ${m[1]}`, compound: false });
           continue;
         }
-        list.push(st);
+        list.push(origin ? { ...st, sql: localView(s, origin) } : st);
       }
       if (!list.length) return;
       if (list.length === 1 || list.some((s) => s.compound)) {
@@ -354,7 +411,7 @@ async function restoreSqlite({ conn, db, file, mode, sqlitePath, password, signa
   let safety = null;
   if (mode === "overwrite" && fs.existsSync(dest)) {
     progress({ phase: "safety" });
-    safety = await safetyBackup(sqliteDrv, conn, db, {});
+    safety = await safetyBackup(sqliteDrv, conn, db, {}, progress);
   }
   // buka sumber dulu: password salah gagal sebelum ada file yang dibuat
   const src = await sqlSource(file, { password, signal, onRead: (read, total) => progress({ phase: "restore", read, total }) });
@@ -403,12 +460,18 @@ async function restoreSqlite({ conn, db, file, mode, sqlitePath, password, signa
 // Memakai dekoder streaming agar karakter UTF-8 multi-byte yang terbelah di batas
 // potongan data tidak berubah menjadi U+FFFD.
 function pgDumpFilter() {
+  const single = singleDatabase();
   let rest = "";
   const decoder = new TextDecoder("utf-8");
   return new Transform({
     transform(chunk, _e, cb) {
       const lines = (rest + decoder.decode(chunk, { stream: true })).split("\n");
       rest = lines.pop();
+      try {
+        for (const l of lines) if (l.startsWith("\\connect ")) single(l.slice(9));
+      } catch (e) {
+        return cb(e);
+      }
       cb(null, lines.filter((l) => !/^(DROP DATABASE|CREATE DATABASE|ALTER DATABASE \S+ OWNER|\\connect)\b/i.test(l)).join("\n") + "\n");
     },
     flush(cb) {
@@ -434,7 +497,7 @@ async function restorePostgres({ conn, file, mode, dbName, password, signal, pro
     if (mode === "new" && exists) throw new Error(`Database "${dbName}" sudah ada. Pilih nama lain, atau pilih mode timpa.`);
     if (mode === "overwrite" && exists) {
       progress({ phase: "safety" });
-      safety = await safetyBackup(pgDrv, conn, dbName, settings);
+      safety = await safetyBackup(pgDrv, conn, dbName, settings, progress);
       await admin.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()", [dbName]);
       await admin.query(`DROP DATABASE ${qpg(dbName)}`);
     }
@@ -446,7 +509,7 @@ async function restorePostgres({ conn, file, mode, dbName, password, signal, pro
   try {
     const filter = pgDumpFilter();
     const child = spawn(exe, ["-X", "-q", "-v", "ON_ERROR_STOP=1", `--host=${conn.host || "127.0.0.1"}`, `--port=${Number(conn.port) || 5432}`, `--username=${conn.user}`, `--dbname=${dbName}`, "-f", "-"], {
-      env: { ...process.env, PGPASSWORD: conn.password || "", PGSSLMODE: conn.ssl ? "require" : "prefer" },
+      env: { ...process.env, PGPASSWORD: conn.password || "", ...pgSslEnv(conn) },
       windowsHide: true,
     });
     let stderr = "";
@@ -532,4 +595,4 @@ function safeJoin(base, rel) {
   return out;
 }
 
-module.exports = { SqlSplitter, pgDumpFilter, restoreMysql, restoreSqlite, restorePostgres, restoreFolder, safeJoin, SAFETY_DIR };
+module.exports = { SqlSplitter, dialectOf, readSqlHead, pgDumpFilter, restoreMysql, restoreSqlite, restorePostgres, restoreFolder, safeJoin, SAFETY_DIR };

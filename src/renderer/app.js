@@ -217,7 +217,7 @@ function navHtml() {
     if (n.sec) return `<div class="sec">${n.sec}</div>`;
     const alert = n.alert && n.alert();
     const c = n.count ? n.count() : 0;
-    return `<button class="${S.page === n.id ? "on" : ""}" data-act="nav" data-id="${n.id}">${I(n.icon)}<span>${n.label}</span>${alert ? `<span class="alert-dot" title="Ada masalah"></span>` : c ? `<span class="cnt">${c}</span>` : ""}</button>`;
+    return `<button class="${S.page === n.id ? "on" : ""}" data-act="nav" data-id="${n.id}">${I(n.icon, S.page === n.id ? "nv on" : "nv")}<span>${n.label}</span>${alert ? `<span class="alert-dot" title="Ada masalah"></span>` : c ? `<span class="cnt">${c}</span>` : ""}</button>`;
   }).join("");
 }
 
@@ -235,16 +235,16 @@ function footHtml() {
   const running = Object.keys((S.snap.status && S.snap.status.running) || {}).length;
   let dot = "bad";
   let t = "Scheduler tidak aktif";
-  let s = "Buka pengaturan layanan";
+  let s = "Klik untuk mengatur";
   if (lock) {
     dot = running ? "run" : "ok";
     t = running ? `${running} backup berjalan` : "Scheduler aktif";
-    s = lock.mode === "agent" ? "Service Windows" : S.snap.isOwner ? "Aplikasi · system tray" : "Proses lain";
+    s = lock.mode === "agent" ? "Service Windows" : S.snap.isOwner ? "Berjalan di tray" : "Proses lain";
   }
   return `
     ${updatePill()}
     <div class="engine" data-act="nav" data-id="settings" title="Status scheduler"><span class="dot ${dot}"></span><div class="grow"><div class="t">${t}</div><div class="s">${s}</div></div></div>
-    <div class="nav" style="padding:0;overflow:visible"><button class="${S.page === "settings" ? "on" : ""}" data-act="nav" data-id="settings">${I("settings")}<span>Pengaturan</span></button></div>`;
+    <div class="nav" style="padding:0;overflow:visible"><button class="${S.page === "settings" ? "on" : ""}" data-act="nav" data-id="settings">${I("settings", S.page === "settings" ? "nv on" : "nv")}<span>Pengaturan</span></button></div>`;
 }
 
 function topbarHtml() {
@@ -293,7 +293,7 @@ function go(page) {
 // Header halaman; setiap halaman punya tombol "Muat ulang" untuk sinkronisasi perubahan.
 const head = (title, desc, acts = "") =>
   `<div class="page-h"><div><h1>${title}</h1>${desc ? `<p>${desc}</p>` : ""}</div><div class="acts"><button class="btn icon ${S.reloading ? "spinning" : ""}" data-act="reload-all" title="Muat ulang data & periksa status (F5)">${I("refresh", "s")}</button>${acts}</div></div>`;
-const emptyState = (icon, t, s, cta = "") => `<div class="empty"><div class="art">${I(icon)}</div><h3>${t}</h3><p>${s}</p>${cta}</div>`;
+const emptyState = (icon, t, s, cta = "") => `<div class="empty"><div class="art">${I(icon)}</div><h3>${t}</h3>${s ? `<p>${s}</p>` : ""}${cta}</div>`;
 
 // ====================================================================
 // Aksi global (setiap halaman menambahkan aksinya sendiri lewat Object.assign)

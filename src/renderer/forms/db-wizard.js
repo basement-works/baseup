@@ -67,7 +67,7 @@ function openDbWizard(existing, { duplicate = false } = {}) {
         render() {
           const all = cfg().connections;
           if (!all.length)
-            return `<div class="empty"><div class="art">${I("plug")}</div><h3>Tambahkan koneksi dulu</h3><p>Jadwal backup membutuhkan koneksi database.</p><button class="btn pri" data-act="wz-new-conn">${I("plus", "s")}Koneksi baru</button></div>`;
+            return `<div class="empty"><div class="art">${I("plug")}</div><h3>Tambahkan koneksi dulu</h3><button class="btn pri" data-act="wz-new-conn">${I("plus", "s")}Koneksi baru</button></div>`;
           const j = st.job;
           const d = j.databases;
           const c = connById(j.connectionId);
@@ -90,7 +90,7 @@ function openDbWizard(existing, { duplicate = false } = {}) {
                 `<div class="empty sm"><p>Tidak ada database${q ? " yang cocok" : ""}.</p></div>`
               }</div>
               ${missing.length ? `<div class="hint" style="color:var(--amber);margin-top:6px">Tidak ditemukan di server: ${missing.map(esc).join(", ")}</div>` : ""}
-              <div class="hint" style="margin-top:6px">${sel.size} dipilih${d.mode === "all" ? " · database baru yang dibuat nanti otomatis ikut dibackup" : ""}.</div>`;
+              <div class="hint" style="margin-top:6px">${sel.size} dipilih${d.mode === "all" ? ", database baru otomatis ikut" : ""}</div>`;
           }
           return `
             <div class="row">
@@ -131,21 +131,20 @@ function openDbWizard(existing, { duplicate = false } = {}) {
               ${retentionField(j.retention, "backup per database")}
               <div class="field"><label>Format</label>
                 <div class="seg full"><button class="${!o.gzip ? "on" : ""}" data-act="wz-gzip" data-v="0">.sql</button><button class="${o.gzip ? "on" : ""}" data-act="wz-gzip" data-v="1">.sql.gz (kompres)</button></div>
-                <div class="hint" style="margin-top:6px">${o.gzip ? "5–10× lebih kecil. Ekstrak dulu sebelum di-import." : "Bisa langsung di-import via phpMyAdmin, HeidiSQL, dll."}</div></div>
+                <div class="hint" style="margin-top:6px">${o.gzip ? "5–10× lebih kecil." : "Bisa langsung di-import."}</div></div>
             </div>
-            ${reliabilityFields(j)}
             ${encryptionFields(j, true)}
-            <div class="lbl" style="margin:12px 0 8px">Opsi lanjutan</div>
-            ${optRow("job.options.subfolderPerDb", o.subfolderPerDb, "Subfolder per database", "Setiap database disimpan di foldernya sendiri.")}
-            ${sqlite ? "" : optRow("job.options.createDatabase", o.createDatabase, "Sertakan CREATE DATABASE", "Database dibuat otomatis saat file di-restore.")}
-            ${optRow("job.options.dropTable", o.dropTable, "Sertakan DROP TABLE IF EXISTS", "Tabel lama ditimpa saat restore sehingga hasilnya identik.")}
-            ${sqlite ? "" : optRow("job.options.stripDefiner", o.stripDefiner, c && c.type === "postgres" ? "Tanpa owner (--no-owner)" : "Hapus DEFINER", "Memudahkan restore ke server lain dengan user berbeda.")}
+            ${advanced(s, () => `${reliabilityFields(j)}
+            ${optRow("job.options.subfolderPerDb", o.subfolderPerDb, "Subfolder per database", "")}
+            ${sqlite ? "" : optRow("job.options.createDatabase", o.createDatabase, "Sertakan CREATE DATABASE", "")}
+            ${optRow("job.options.dropTable", o.dropTable, "Sertakan DROP TABLE IF EXISTS", "")}
+            ${sqlite ? "" : optRow("job.options.stripDefiner", o.stripDefiner, c && c.type === "postgres" ? "Tanpa owner (--no-owner)" : "Hapus DEFINER", "Memudahkan restore ke server lain.")}
             ${
               c && c.type === "mysql"
-                ? `<div class="opt"><div class="grow"><div class="t">Engine backup</div><div class="s">Bawaan tidak butuh instalasi apa pun. Pilih mysqldump untuk memakai tool resmi.</div></div>
+                ? `<div class="opt"><div class="grow"><div class="t">Engine backup</div></div>
               <div class="seg"><button class="${o.engine !== "tool" ? "on" : ""}" data-act="wz-engine" data-v="builtin">Bawaan</button><button class="${o.engine === "tool" ? "on" : ""}" data-act="wz-engine" data-v="tool">mysqldump</button></div></div>`
                 : ""
-            }`;
+            }`)}`;
         },
         validate(s) {
           if (!s.job.destination.trim()) return "Tentukan folder tujuan.";

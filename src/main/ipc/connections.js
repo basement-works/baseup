@@ -3,6 +3,7 @@
 const store = require("../../core/store");
 const { drivers } = require("../../core/engine");
 const { friendlyError, withTimeout } = require("../../core/util");
+const { readCa } = require("../../core/tls");
 const { normalizeConnection, maskConnection } = require("../sanitize");
 
 const TEST_TIMEOUT_MS = 20000;
@@ -12,7 +13,7 @@ function connFromPayload(payload) {
   const existing = payload.id ? store.loadConfig().connections.find((c) => c.id === payload.id) : null;
   let password = payload.password;
   if (!password && existing && !payload.clearPassword) password = store.decrypt(existing.password);
-  return { ...(existing || {}), ...payload, password: password || "" };
+  return { ...(existing || {}), ...payload, password: password || "", sslCa: readCa(payload.sslCa === undefined && existing ? existing.sslCa : payload.sslCa) };
 }
 
 // Jalankan operasi driver; error teknis diterjemahkan ke pesan yang mudah dipahami.

@@ -15,6 +15,19 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    version: null,
+    date: null,
+    title: { en: "New PC, same data", id: "PC baru, data tetap kembali" },
+    changes: [
+      { kind: "new", text: { en: "Restore any backup file from a folder, NAS, server or cloud, even on a PC that has never run Baseup.", id: "Restore file backup apa pun dari folder, NAS, server, atau cloud, bahkan di PC yang baru dipasangi Baseup." } },
+      { kind: "new", text: { en: "Move to another PC: save schedules, connections and passwords to one locked file, then open it there.", id: "Pindah komputer: simpan jadwal, koneksi, dan password ke satu file terkunci, lalu buka di PC baru." } },
+      { kind: "security", text: { en: "SFTP servers are recognised by their key. If the key changes, Baseup stops before sending a password.", id: "Server SFTP dikenali dari kuncinya. Bila kuncinya berubah, Baseup berhenti sebelum mengirim password." } },
+      { kind: "security", text: { en: "New SSL database connections check the server's certificate.", id: "Koneksi database SSL yang baru memeriksa sertifikat server." } },
+      { kind: "improved", text: { en: "A calmer interface: less text, clearer icons and a softer dark theme.", id: "Tampilan lebih tenang: teks lebih sedikit, ikon lebih jelas, dan tema gelap lebih lembut." } },
+      { kind: "fixed", text: { en: "MySQL backups with views, triggers, procedures or events restore correctly, including older backups, and never touch the original database.", id: "Backup MySQL yang berisi view, trigger, procedure, atau event kini bisa dipulihkan dengan benar, termasuk backup lama, tanpa menyentuh database asal." } },
+    ],
+  },
+  {
     version: "1.8.3",
     date: "2026-12-29",
     title: { en: "Safer data, stricter permissions", id: "Data lebih aman, izin lebih ketat" },

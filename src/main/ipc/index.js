@@ -15,6 +15,7 @@ const MODULES = {
   system: require("./system"),
   security: require("./security"),
   update: require("./update"),
+  transfer: require("./transfer"),
 };
 
 function collectHandlers() {

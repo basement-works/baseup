@@ -15,11 +15,11 @@ function openPasswordModal(mode) {
       st.error = "";
     },
     render: () => `<div class="modal">
-      <div class="m-h"><div class="grow"><h2>${TITLE[mode]}</h2><p>${mode === "remove" ? "Baseup akan terbuka tanpa password." : "Dipakai setiap kali Baseup dibuka."}</p></div>${closeBtn}</div>
+      <div class="m-h"><div class="grow"><h2>${TITLE[mode]}</h2>${mode === "remove" ? "" : "<p>Diminta setiap kali Baseup dibuka.</p>"}</div>${closeBtn}</div>
       <div class="m-b">
         ${mode === "set" ? "" : input("current", "Password saat ini", "pw-current")}
         ${mode === "remove" ? "" : input("next", "Password baru", "pw-next") + input("again", "Ulangi password baru", "pw-again")}
-        ${mode === "remove" ? "" : `<div class="hint">Minimal 6 karakter. Simpan baik-baik: Baseup tidak menampilkan cara memulihkan password.</div>`}
+        ${mode === "remove" ? "" : `<div class="hint">Minimal 6 karakter. Password yang lupa tidak bisa dipulihkan.</div>`}
         ${st.error ? `<div class="result bad">${I("alert", "s")}<div>${esc(st.error)}</div></div>` : ""}
       </div>
       <div class="m-f"><span class="grow"></span>

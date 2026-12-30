@@ -16,12 +16,12 @@ function pageOverview() {
 
   let html = head(
     "Ringkasan",
-    "Semua backup kamu, sekali lihat.",
+    "",
     `<button class="btn" data-act="new-files">${I("folder", "s")}Backup folder</button><button class="btn pri" data-act="new-db">${I("plus", "s")}Backup database</button>`,
   );
 
   if (!engineLock()) {
-    html += `<div class="callout warn">${I("alert")}<div class="grow"><b>Scheduler mati.</b> Tidak ada jadwal yang jalan sampai Baseup atau Service Windows aktif lagi.</div><button class="btn xs" data-act="nav" data-id="settings">Atur layanan</button></div>`;
+    html += `<div class="callout warn">${I("alert")}<div class="grow"><b>Scheduler mati.</b> Jadwal tidak berjalan.</div><button class="btn xs" data-act="nav" data-id="settings">Atur layanan</button></div>`;
   }
   const probs = healthProblems();
   if (probs.length) {
@@ -55,7 +55,7 @@ function pageOverview() {
         </div>`,
         )
         .join("")
-    : `<div class="empty sm"><p>Belum ada jadwal yang jalan.</p></div>`;
+    : `<div class="empty sm"><p>Belum ada jadwal aktif</p></div>`;
 
   const recent = S.history.slice(0, 6);
   const act = recent.length
@@ -69,7 +69,7 @@ function pageOverview() {
         </div>`,
         )
         .join("")
-    : `<div class="empty sm"><p>Backup pertamamu bakal muncul di sini.</p></div>`;
+    : `<div class="empty sm"><p>Belum ada backup</p></div>`;
 
   html += `<div class="grid2" style="margin-bottom:16px">
     <div class="card"><div class="card-h"><h3>Berikutnya</h3><button class="btn xs ghost" data-act="nav" data-id="db">Semua jadwal ${I("right", "xs")}</button></div><div class="list">${up}</div></div>
@@ -85,22 +85,21 @@ function quickStart() {
   if (settings().checklistHidden) return "";
   const first = jobs.find((j) => j.enabled) || jobs[0];
   const items = [
-    { t: "Tambah sumber data", s: "Koneksi database, atau langsung backup folder", done: c.connections.length > 0 || jobs.some(isFiles), cta: `<button class="btn xs pri" data-act="new-conn">${I("plus", "xs")}Tambah koneksi</button>` },
-    { t: "Pilih lokasi simpan", s: "Bawaannya komputer ini. Bisa juga server kantor atau cloud", done: (c.targets || []).length > 0 || jobs.length > 0, cta: `<button class="btn xs pri" data-act="nav" data-id="targets">Atur lokasi</button>` },
-    { t: "Buat jadwal backup", s: "Harian, mingguan, bulanan, atau interval", done: jobs.length > 0, cta: `<button class="btn xs pri" data-act="new-db">${I("db", "xs")}Database</button><button class="btn xs" data-act="new-files">${I("folder", "xs")}Folder</button>` },
-    { t: "Backup pertama berhasil", s: "Jalankan sekarang, biar yakin semuanya beres", done: S.history.some((h) => h.status === "success"), cta: first ? `<button class="btn xs pri" data-act="run-job" data-id="${first.id}">${I("play", "xs")}Jalankan sekarang</button>` : "" },
+    { t: "Tambah sumber data", done: c.connections.length > 0 || jobs.some(isFiles), cta: `<button class="btn xs pri" data-act="new-conn">${I("plus", "xs")}Tambah koneksi</button>` },
+    { t: "Pilih lokasi simpan", done: (c.targets || []).length > 0 || jobs.length > 0, cta: `<button class="btn xs pri" data-act="nav" data-id="targets">Atur lokasi</button>` },
+    { t: "Buat jadwal backup", done: jobs.length > 0, cta: `<button class="btn xs pri" data-act="new-db">${I("db", "xs")}Database</button><button class="btn xs" data-act="new-files">${I("folder", "xs")}Folder</button>` },
+    { t: "Jalankan backup pertama", done: S.history.some((h) => h.status === "success"), cta: first ? `<button class="btn xs pri" data-act="run-job" data-id="${first.id}">${I("play", "xs")}Jalankan sekarang</button>` : "" },
   ];
   const n = items.filter((x) => x.done).length;
   if (n === items.length) return "";
   const cur = items.findIndex((x) => !x.done);
   return `<div class="card onboard" data-key="quickstart">
-    <div class="l"><div class="qs-k">Mulai cepat</div><h2>${n ? "Dikit lagi beres" : "Ayo amankan datamu"}</h2>
-      <p>Empat langkah, kira-kira lima menit. Setelah itu Baseup jalan sendiri.</p>
-      <div class="qs-bar"><span style="width:${(n / items.length) * 100}%"></span></div><div class="qs-n">${n} dari ${items.length} langkah selesai</div>
-      <div class="ig" style="margin-top:14px"><button class="btn sm" data-act="tour">${I("compass", "xs")}Lihat tur</button><button class="btn sm ghost" data-act="qs-hide">Sembunyikan</button></div></div>
+    <div class="l"><div class="qs-k">Mulai cepat</div><h2>${n ? "Sedikit lagi selesai" : "Buat backup pertama"}</h2>
+      <div class="qs-bar"><span style="width:${(n / items.length) * 100}%"></span></div><div class="qs-n">${n} dari ${items.length} selesai</div>
+      <div class="ig" style="margin-top:14px">${n ? "" : `<button class="btn sm" data-act="settings-import">${I("download", "xs")}Pindah dari PC lama</button>`}<button class="btn sm" data-act="tour">${I("compass", "xs")}Lihat tur</button><button class="btn sm ghost" data-act="qs-hide">Sembunyikan</button></div></div>
     <div class="r">${items
       .map(
-        (x, k) => `<div class="step ${x.done ? "done" : ""} ${k === cur ? "cur" : ""}"><div class="n">${x.done ? I("check", "xs") : k + 1}</div><div class="grow"><b>${x.t}</b><small>${x.s}</small>${k === cur && x.cta ? `<div class="ig qs-cta">${x.cta}</div>` : ""}</div></div>`,
+        (x, k) => `<div class="step ${x.done ? "done" : ""} ${k === cur ? "cur" : ""}"><div class="n">${x.done ? I("check", "xs") : k + 1}</div><div class="grow"><b>${x.t}</b>${k === cur && x.cta ? `<div class="ig qs-cta">${x.cta}</div>` : ""}</div></div>`,
       )
       .join("")}</div></div>`;
 }

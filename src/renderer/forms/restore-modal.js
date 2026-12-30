@@ -1,7 +1,7 @@
 "use strict";
 /* global api, S, $, esc, I, render, toast, cfg, settings, openModal, closeModal, closeBtn, fmtBytes, fmtNum, fmtDate, TYPE_LABEL, targetName, pad */
-// Dialog "Restore satu klik": mengembalikan file backup dari Riwayat ke database
-// (baru atau menimpa yang asli) atau mengekstrak arsip folder.
+// Dialog restore: mengembalikan file backup (dari Riwayat, atau file mana pun yang dipilih)
+// ke database baru / yang sudah ada, atau mengekstrak arsip folder.
 
 const today = () => {
   const d = new Date();
@@ -24,15 +24,41 @@ api.on("restore-progress", (p) => {
 });
 
 async function openRestoreModal(runId, index) {
-  const info = await api.restoreInfo({ runId, index });
+  openRestoreDialog(await api.restoreInfo({ runId, index }), { runId, index });
+}
+
+// Restore dari file mana pun: pilih file, Baseup mengenali isinya sendiri.
+function pickRestoreFile() {
+  openBrowser({
+    files: true,
+    title: "Pilih file backup",
+    async onPick(source) {
+      const r = await api.inspectBackup(source);
+      if (r.info) openRestoreDialog(r.info, { source: { ...source, size: r.info.size } });
+      else await openRestoreModal(r.runId, r.index);
+    },
+  });
+}
+
+// ref: { runId, index } atau { source }
+function openRestoreDialog(info, ref) {
+  const picked = !!ref.source;
   const files = info.kind === "files";
   const base = String(info.db || "").replace(/\.(sqlite3?|db3?|s3db)$/i, "");
+  // Tujuan yang mungkin. File pilihan: SQLite tidak butuh koneksi tersimpan, dan jenis yang
+  // belum diketahui (file di server/cloud) boleh ke semua koneksi.
+  const choices = () => {
+    if (!picked) return cfg().connections.filter((x) => !info.connectionType || x.type === info.connectionType);
+    const t = info.connectionType;
+    const list = cfg().connections.filter((x) => x.type !== "sqlite" && (!t || x.type === t));
+    return !t || t === "sqlite" ? [...list, { id: "sqlite", type: "sqlite", name: "File SQLite" }] : list;
+  };
   const st = {
     info,
     mode: "new",
-    connectionId: info.connectionId || (cfg().connections[0] || {}).id || "",
-    dbName: `${base}_restore_${today()}`,
-    sqlitePath: info.sqliteFile ? winJoin(dirOf(info.sqliteFile), `${base}_restore_${today()}.db`) : "",
+    connectionId: info.connectionId || (choices()[0] || {}).id || "",
+    dbName: picked ? base : `${base}_restore_${today()}`,
+    sqlitePath: picked ? winJoin(settings().defaultDestination, `${base}.db`) : info.sqliteFile ? winJoin(dirOf(info.sqliteFile), `${base}_restore_${today()}.db`) : "",
     folderMode: "new",
     destFolder: winJoin(settings().defaultDestination, `Restore ${info.jobName} ${today()}`.replace(/[\\/:*?"<>|]/g, "_")),
     password: "",
@@ -42,7 +68,8 @@ async function openRestoreModal(runId, index) {
     result: null,
     error: null,
   };
-  const conn = () => cfg().connections.find((c) => c.id === st.connectionId);
+  const conn = () => choices().find((c) => c.id === st.connectionId);
+  const needConn = () => !files && !conn();
   const overwrite = () => (files ? st.folderMode === "original" : st.mode === "overwrite");
 
   const progressHtml = () => {
@@ -71,39 +98,45 @@ async function openRestoreModal(runId, index) {
     const c = conn();
     let dest = "";
     if (files) {
-      dest = `<div class="field"><label>Pulihkan ke</label><div class="seg full">
+      dest = `${picked ? "" : `<div class="field"><label>Pulihkan ke</label><div class="seg full">
           <button class="${st.folderMode === "new" ? "on" : ""}" data-act="rs-fmode" data-v="new">Folder baru (disarankan)</button>
-          <button class="${st.folderMode === "original" ? "on" : ""}" data-act="rs-fmode" data-v="original">Lokasi asli</button></div></div>
+          <button class="${st.folderMode === "original" ? "on" : ""}" data-act="rs-fmode" data-v="original">Lokasi asli</button></div></div>`}
         ${
           st.folderMode === "new"
-            ? `<div class="field"><label>Folder tujuan</label><div class="ig"><input class="input mono" data-bind="destFolder" value="${esc(st.destFolder)}"/><button class="btn" data-act="rs-pick">Pilih…</button></div>
-                <div class="hint">Isi arsip diekstrak ke folder ini, dikelompokkan per folder sumber.</div></div>`
-            : `<div class="callout warn">${I("alert", "s")}<div class="grow"><b>File dengan nama sama akan ditimpa</b> di:<ul class="mono">${i.sources.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>File lain yang tidak ada di arsip dibiarkan.</div></div>`
+            ? `<div class="field"><label>Folder tujuan</label><div class="ig"><input class="input mono" data-bind="destFolder" value="${esc(st.destFolder)}"/><button class="btn" data-act="rs-pick">Pilih…</button></div></div>`
+            : `<div class="callout warn">${I("alert", "s")}<div class="grow"><b>File dengan nama sama akan ditimpa</b> di:<ul class="mono">${i.sources.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div></div>`
         }`;
+    } else if (needConn()) {
+      const t = TYPE_LABEL[i.connectionType] || "database";
+      dest = `<div class="callout info">${I("plug", "s")}<div class="grow"><b>Hubungkan server ${t} dulu.</b> </div><button class="btn xs pri" data-act="rs-conn">Hubungkan</button></div>`;
     } else {
-      const same = cfg().connections.filter((x) => !i.connectionType || x.type === i.connectionType);
+      const same = choices();
+      const sqlite = c.type === "sqlite";
       dest = `<div class="field"><label>Pulihkan ke</label><div class="seg full">
-          <button class="${st.mode === "new" ? "on" : ""}" data-act="rs-mode" data-v="new">${c && c.type === "sqlite" ? "File database baru" : "Database baru"} (disarankan)</button>
-          <button class="${st.mode === "overwrite" ? "on" : ""}" data-act="rs-mode" data-v="overwrite">Timpa yang asli</button></div></div>
+          <button class="${st.mode === "new" ? "on" : ""}" data-act="rs-mode" data-v="new">${sqlite ? "File database baru" : "Database baru"} (disarankan)</button>
+          <button class="${st.mode === "overwrite" ? "on" : ""}" data-act="rs-mode" data-v="overwrite">Timpa yang ${picked ? "ada" : "asli"}</button></div></div>
         <div class="row">
-          <div class="field"><label>Koneksi</label><select class="input" data-bind="connectionId">${same.map((x) => `<option value="${x.id}" ${x.id === st.connectionId ? "selected" : ""}>${esc(x.name)} · ${TYPE_LABEL[x.type]}</option>`).join("")}</select></div>
+          ${same.length < 2 && picked ? "" : `<div class="field"><label>Koneksi</label><select class="input" data-bind="connectionId">${same.map((x) => `<option value="${x.id}" ${x.id === st.connectionId ? "selected" : ""}>${esc(x.name)} · ${TYPE_LABEL[x.type]}</option>`).join("")}</select></div>`}
           ${
-            c && c.type === "sqlite"
+            sqlite
               ? ""
-              : `<div class="field"><label>Nama database</label><input class="input mono" data-bind="dbName" value="${esc(st.mode === "overwrite" ? i.db : st.dbName)}" ${st.mode === "overwrite" ? "disabled" : ""}/></div>`
+              : `<div class="field"><label>Nama database</label><input class="input mono" data-bind="dbName" value="${esc(st.mode === "overwrite" && !picked ? i.db : st.dbName)}" ${st.mode === "overwrite" && !picked ? "disabled" : ""}/></div>`
           }
         </div>
         ${
-          c && c.type === "sqlite"
+          sqlite && picked
+            ? `<div class="field"><label>${st.mode === "new" ? "Simpan sebagai" : "File yang ditimpa"}</label><div class="ig"><input class="input mono" data-bind="sqlitePath" value="${esc(st.sqlitePath)}"/>${st.mode === "new" ? "" : `<button class="btn" data-act="rs-dbfile">Pilih…</button>`}</div></div>`
+            : sqlite
             ? st.mode === "new"
-              ? `<div class="field"><label>File tujuan</label><input class="input mono" data-bind="sqlitePath" value="${esc(st.sqlitePath)}"/><div class="hint">File baru; file asli tidak disentuh.</div></div>`
+              ? `<div class="field"><label>File tujuan</label><input class="input mono" data-bind="sqlitePath" value="${esc(st.sqlitePath)}"/></div>`
               : `<div class="field"><label>File yang ditimpa</label><div class="input mono ro">${esc(i.sqliteFile || "")}</div></div>`
             : ""
         }
-        ${overwrite() ? `<div class="callout warn">${I("alert", "s")}<div class="grow"><b>Isi saat ini akan diganti seluruhnya.</b> Sebelum menimpa, Baseup otomatis membuat backup pengaman dari isi sekarang di folder data aplikasi.</div></div>` : ""}`;
+        ${overwrite() ? `<div class="callout warn">${I("alert", "s")}<div class="grow"><b>Isi saat ini akan diganti seluruhnya.</b> Baseup menyimpan salinannya dulu.</div></div>` : ""}`;
     }
-    const pw = i.encrypted
-      ? `<div class="field"><label>${I("lock", "xs")} Password arsip${i.jobPassword ? ' <span class="muted">(kosongkan = pakai password jadwal)</span>' : ""}</label><input class="input" type="password" id="rs-pw" data-bind="password" value="${esc(st.password)}" placeholder="${i.jobPassword ? "••••••••" : "password saat backup dibuat"}"/></div>`
+    // encrypted null = file di server/cloud yang belum bisa diintip
+    const pw = i.encrypted !== false && !(picked && i.jobPassword)
+      ? `<div class="field"><label>${I("lock", "xs")} Password arsip${i.jobPassword ? ' <span class="muted">(kosongkan = pakai password jadwal)</span>' : i.encrypted === null ? ' <span class="muted">(bila ada)</span>' : ""}</label><input class="input" type="password" id="rs-pw" data-bind="password" value="${esc(st.password)}" placeholder="${i.jobPassword ? "••••••••" : i.encrypted ? "password saat backup dibuat" : ""}"/></div>`
       : "";
     const confirm = overwrite()
       ? `<label class="rs-confirm"><input type="checkbox" data-bind="confirm" ${st.confirm ? "checked" : ""}/> Saya mengerti isi saat ini akan diganti.</label>`
@@ -113,13 +146,14 @@ async function openRestoreModal(runId, index) {
 
   const m = {
     state: st,
-    onBind() {
+    onBind(p) {
       st.error = null;
+      if (p === "dbName" || p === "sqlitePath" || p === "connectionId") st.confirm = false; // persetujuan berlaku untuk tujuan yang terlihat
     },
     render() {
       const i = st.info;
       return `<div class="modal md">
-        <div class="m-h"><div class="grow"><h2>Restore backup</h2><p>${esc(i.jobName)} · ${fmtDate(i.startedAt)}</p></div>${st.running ? "" : closeBtn}</div>
+        <div class="m-h"><div class="grow"><h2>Restore backup</h2>${picked ? "" : `<p>${esc(i.jobName)} · ${fmtDate(i.startedAt)}</p>`}</div>${st.running ? "" : closeBtn}</div>
         <div class="m-b">
           <div class="rs-file">${I(files ? "archive" : "db", "s")}<div class="grow trunc"><b class="trunc">${esc(i.db || i.path.split(/[\\/]/).pop())}</b><div class="mono trunc muted" title="${esc(i.path)}">${esc(i.path)}</div></div>
             <span class="num muted">${fmtBytes(i.size)}</span>${i.encrypted ? `<span class="badge info">${I("lock", "xs")}AES-256</span>` : ""}</div>
@@ -132,7 +166,7 @@ async function openRestoreModal(runId, index) {
               ? `${st.result.safety || st.result.dest || st.result.file ? `<button class="btn" data-act="rs-open">${I("folder", "s")}Buka lokasi</button>` : ""}<button class="btn pri" data-act="modal-close">Selesai</button>`
               : st.running
                 ? `<button class="btn" data-act="rs-cancel">Batalkan</button>`
-                : `<button class="btn ghost" data-act="modal-close">Batal</button><button class="btn ${overwrite() ? "danger-solid" : "pri"}" data-act="rs-go" ${overwrite() && !st.confirm ? "disabled" : ""}>${I("refresh", "s")}${overwrite() ? "Timpa & restore" : "Mulai restore"}</button>`
+                : `<button class="btn ghost" data-act="modal-close">Batal</button><button class="btn ${overwrite() ? "danger-solid" : "pri"}" data-act="rs-go" ${(overwrite() && !st.confirm) || needConn() ? "disabled" : ""}>${I("refresh", "s")}${overwrite() ? "Timpa & restore" : "Mulai restore"}</button>`
           }
         </div></div>`;
     },
@@ -157,6 +191,24 @@ async function openRestoreModal(runId, index) {
           render();
         }
       },
+      async "rs-dbfile"() {
+        const p = await api.pickFile({ title: "Pilih file database yang akan ditimpa", filters: [{ name: "SQLite", extensions: ["db", "sqlite", "sqlite3", "db3", "s3db"] }, { name: "Semua file", extensions: ["*"] }] });
+        if (p) {
+          st.sqlitePath = p;
+          st.confirm = false;
+          render();
+        }
+      },
+      "rs-conn"() {
+        openConnModal(
+          null,
+          (saved) => {
+            if (choices().some((c) => c.id === saved.id)) st.connectionId = saved.id;
+            render();
+          },
+          info.connectionType,
+        );
+      },
       "rs-cancel"() {
         api.restoreCancel();
       },
@@ -174,11 +226,10 @@ async function openRestoreModal(runId, index) {
         render();
         try {
           st.result = await api.restoreRun({
-            runId,
-            index,
+            ...ref,
             mode: st.mode,
             connectionId: st.connectionId,
-            dbName: st.mode === "overwrite" ? st.info.db : st.dbName,
+            dbName: st.mode === "overwrite" && !picked ? st.info.db : st.dbName,
             sqlitePath: st.sqlitePath,
             folderMode: st.folderMode,
             destFolder: st.destFolder,

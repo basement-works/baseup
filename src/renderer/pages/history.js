@@ -7,8 +7,8 @@
 // ====================================================================
 function pageHistory() {
   const f = S.ui.hist;
-  let html = head("Riwayat", "Jejak setiap backup. Klik baris untuk detail per item.", S.history.length ? `<button class="btn" data-act="clear-history">${I("trash", "s")}Bersihkan</button>` : "");
-  if (!S.history.length) return html + `<div class="card">${emptyState("history", "Masih kosong", "Jalankan backup pertama. Hasil, lokasi file, dan ukurannya nanti tercatat di sini.")}</div>`;
+  let html = head("Riwayat", "", `${S.history.length ? `<button class="btn" data-act="clear-history">${I("trash", "s")}Bersihkan</button>` : ""}<button class="btn" data-act="restore-file">${I("folder", "s")}Restore dari file…</button>`);
+  if (!S.history.length) return html + `<div class="card">${emptyState("history", "Belum ada riwayat", "")}</div>`;
   const q = f.q.trim().toLowerCase();
   const rows = S.history.filter(
     (h) => (!f.job || h.jobId === f.job) && (!f.status || h.status === f.status) && (!q || h.jobName.toLowerCase().includes(q) || (h.files || []).some((x) => String(x.name || x.db || "").toLowerCase().includes(q))),
@@ -122,6 +122,7 @@ Object.assign(ACTIONS, {
     await loadHistory();
     render();
   },
+  "restore-file": () => pickRestoreFile(),
   restore: (el) => openRestoreModal(el.dataset.run, Number(el.dataset.i)),
   async "verify-file"(el) {
     el.disabled = true;

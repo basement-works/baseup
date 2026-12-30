@@ -7,17 +7,20 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { Server, utils } = require("ssh2");
+const { isolate, core } = require("./helpers");
+
+isolate("sftp-data");
 const { SftpTarget } = require("../src/core/targets/sftp");
 
 const { OPEN_MODE, STATUS_CODE, flagsToString } = utils.sftp;
 
 /** Server SFTP kecil: path "/" dipetakan ke folder root. */
-function startServer(root) {
+function startServer(root, { hostKeys = [utils.generateKeyPairSync("ed25519").private], port = 0, seen = {} } = {}) {
   const real = (p) => path.join(root, path.posix.resolve("/", p));
-  const hostKey = utils.generateKeyPairSync("ed25519").private;
-  const server = new Server({ hostKeys: [hostKey] }, (client) => {
+  const server = new Server({ hostKeys }, (client) => {
     client.on("error", () => {});
     client.on("authentication", (ctx) => {
+      seen.auth = (seen.auth || 0) + 1;
       if (ctx.method === "password" && ctx.username === "backup" && ctx.password === "rahasia") ctx.accept();
       else ctx.reject(["password"]);
     });
@@ -78,7 +81,7 @@ function startServer(root) {
       }),
     );
   });
-  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ server, port: server.address().port })));
+  return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve({ server, port: server.address().port })));
 }
 
 test("SFTP: unggah, daftar, unduh, timpa, dan hapus", async () => {
@@ -129,6 +132,50 @@ test("SFTP: password salah memberi pesan yang jelas", async () => {
     await assert.rejects(t.prepare(), /Username, password, atau private key salah/);
   } finally {
     await t.close();
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("SFTP: kunci server diingat dari kenalan pertama, dan server yang berbeda ditolak", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "baseup-sftp-"));
+  const store = core("store");
+  const { targetFor } = core("targets/index");
+  const rsa = utils.generateKeyPairSync("rsa", { bits: 2048 }).private;
+  const ed = utils.generateKeyPairSync("ed25519").private;
+  let { server, port } = await startServer(dir, { hostKeys: [rsa] });
+  const cfg = store.loadConfig();
+  cfg.targets = [{ id: "t1", type: "sftp", name: "VPS", host: "127.0.0.1", port, user: "backup", password: store.encrypt("rahasia") }];
+  store.saveConfig(cfg);
+  const connect = async () => {
+    const t = targetFor(store.loadConfig(), "t1");
+    try {
+      return await t.test();
+    } finally {
+      await t.close();
+    }
+  };
+  const restart = async (hostKeys, seen) => {
+    await new Promise((r) => server.close(r));
+    ({ server } = await startServer(dir, { hostKeys, port, seen }));
+  };
+  try {
+    const first = await connect();
+    assert.match(first.hostKey, /^ssh-rsa SHA256:[\w+/]{43}$/);
+    assert.equal(store.loadConfig().targets[0].hostKey, first.hostKey, "tersimpan otomatis");
+
+    // server yang sama menambah jenis kunci baru: bukan perubahan identitas
+    await restart([ed, rsa]);
+    assert.equal((await connect()).hostKey, first.hostKey);
+
+    for (const impostor of [[utils.generateKeyPairSync("rsa", { bits: 2048 }).private], [ed]]) {
+      const seen = {};
+      await restart(impostor, seen);
+      await assert.rejects(connect(), (e) => e.code === "HOST_KEY_CHANGED" && /Identitas server/.test(e.message));
+      assert.equal(seen.auth, undefined, "password tidak pernah dikirim");
+    }
+    assert.equal(store.loadConfig().targets[0].hostKey, first.hostKey);
+  } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }

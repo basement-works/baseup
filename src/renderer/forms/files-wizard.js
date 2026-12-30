@@ -85,8 +85,8 @@ function openFilesWizard(existing, { duplicate = false } = {}) {
                           <button class="btn xs icon ghost" data-act="fs-del" data-i="${i}" title="Hapus dari daftar">${I("x", "s")}</button></div>`;
                       })
                       .join("")}</div>
-                     <div class="hint" style="margin-top:6px">Total: <b class="num">${fmtNum(totals.files)}</b> file · <b class="num">${fmtBytes(totals.bytes)}</b> (setelah pengecualian)</div>`
-                  : `<div class="srcs"><div class="empty sm"><p>Belum ada folder. Tambahkan folder aplikasi, mis. <span class="mono">C:\\xampp\\htdocs\\app</span>.</p></div></div>`
+                     <div class="hint" style="margin-top:6px">Total: <b class="num">${fmtNum(totals.files)}</b> file · <b class="num">${fmtBytes(totals.bytes)}</b></div>`
+                  : `<div class="srcs"><div class="empty sm"><p>Belum ada folder</p></div></div>`
               }
               <div class="ig" style="margin-top:8px">
                 <input class="input mono" id="fs-new" placeholder="Ketik/tempel path folder lalu Enter" value="${esc(s.newSrc)}" data-bind="newSrc" data-enter="fs-add-typed"/>
@@ -97,7 +97,7 @@ function openFilesWizard(existing, { duplicate = false } = {}) {
               <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">${j.excludes.map((x, i) => `<span class="tag x mono" data-key="ex-${esc(x)}">${esc(x)}<button data-act="fs-ex-del" data-i="${i}" title="Hapus">${I("x", "xs")}</button></span>`).join("") || `<span class="muted">Tidak ada, semua file ikut dibackup.</span>`}</div>
               <div class="ig"><input class="input mono" id="fs-ex" style="max-width:260px" placeholder="mis. *.bak atau storage/logs" value="${esc(s.newEx)}" data-bind="newEx" data-enter="fs-ex-add"/><button class="btn" data-act="fs-ex-add">Tambah</button></div>
               <div class="presets" style="margin-top:8px">${EXCLUDE_PRESETS.filter((p) => !j.excludes.includes(p)).map((p) => `<button class="preset mono" data-act="fs-ex-preset" data-v="${esc(p)}">+ ${esc(p)}</button>`).join("")}</div>
-              <div class="hint" style="margin-top:6px">Nama (<span class="mono">node_modules</span>), wildcard (<span class="mono">*.log</span>), atau path relatif (<span class="mono">storage/cache</span>).</div></div>`;
+              <div class="hint" style="margin-top:6px">File dan folder yang cocok tidak ikut dibackup.</div></div>`;
         },
         validate(s) {
           if (!s.job.sources.length) return "Tambahkan minimal satu folder.";
@@ -121,8 +121,8 @@ function openFilesWizard(existing, { duplicate = false } = {}) {
           return `
             <div class="field"><label>Metode</label>
               <div class="typecards" style="grid-template-columns:1fr 1fr;margin-bottom:0">
-                <button class="typecard ${zip ? "on" : ""}" data-act="fs-mode" data-v="zip">${I("archive", "s")}<div><b>Arsip ZIP bertanggal</b><br/><small>Satu file .zip per backup, bisa disimpan beberapa versi</small></div></button>
-                <button class="typecard ${!zip ? "on" : ""}" data-act="fs-mode" data-v="mirror">${I("mirror", "s")}<div><b>Mirror (sinkron)</b><br/><small>Salinan 1:1 terbaru, hanya file berubah yang disalin, cepat</small></div></button>
+                <button class="typecard ${zip ? "on" : ""}" data-act="fs-mode" data-v="zip">${I("archive", "s")}<div><b>Arsip ZIP</b><br/><small>Satu file per backup, bisa beberapa versi</small></div></button>
+                <button class="typecard ${!zip ? "on" : ""}" data-act="fs-mode" data-v="mirror">${I("mirror", "s")}<div><b>Mirror</b><br/><small>Salinan 1:1, hanya versi terbaru</small></div></button>
               </div></div>
             ${destField(j, { example: ex, mirror: !zip })}
             ${
@@ -134,13 +134,12 @@ function openFilesWizard(existing, { duplicate = false } = {}) {
                   ["max", "Maksimal"],
                 ]
                   .map(([v, l]) => `<button class="${o.compression === v ? "on" : ""}" data-act="fs-comp" data-v="${v}">${l}</button>`)
-                  .join("")}</div>
-                  <div class="hint" style="margin-top:6px">File yang sudah terkompres (jpg, zip, mp4…) disimpan apa adanya agar cepat.</div></div></div>`
-                : optRow("job.options.mirrorDelete", o.mirrorDelete, "Hapus file yang sudah tidak ada di sumber", "Tujuan menjadi salinan persis. Matikan jika ingin tetap menyimpan file yang terhapus di sumber.")
+                  .join("")}</div></div></div>`
+                : optRow("job.options.mirrorDelete", o.mirrorDelete, "Hapus file yang sudah tidak ada di sumber", "")
             }
-            ${reliabilityFields(j, { verify: zip })}
             ${zip ? encryptionFields(j, false) : ""}
-            <div class="callout info" style="margin:8px 0 0">${I("info", "s")}<div class="grow">File yang sedang dikunci program lain (mis. data MySQL yang sedang berjalan) akan dilewati dan dicatat sebagai peringatan. Untuk database, gunakan menu <b>Backup Database</b>.</div></div>`;
+            ${advanced(s, () => reliabilityFields(j, { verify: zip }))}
+            <div class="callout info" style="margin:8px 0 0">${I("info", "s")}<div class="grow">Untuk database, pakai menu <b>Database</b>. File yang sedang dipakai program lain dilewati.</div></div>`;
         },
         validate(s) {
           if (!s.job.destination.trim()) return "Tentukan folder tujuan.";

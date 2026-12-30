@@ -3,6 +3,7 @@
 // rahasia sebelum dikirim ke renderer. Fungsi murni (tanpa Electron) agar mudah diuji.
 const path = require("path");
 const store = require("../core/store");
+const { readCa } = require("../core/tls");
 const { SECRET_FIELDS, CLOUD_TYPES } = require("../core/targets");
 
 const DEFAULT_PORT = { mysql: 3306, postgres: 5432 };
@@ -11,7 +12,7 @@ const MIN_ENCRYPTION_PASSWORD = 8;
 // Field non-rahasia yang disimpan per tipe lokasi simpan.
 const TARGET_FIELDS = {
   smb: ["host", "user", "domain"],
-  sftp: ["host", "port", "user"],
+  sftp: ["host", "port", "user", "hostKey"],
   s3: ["endpoint", "region", "accessKey", "bucket", "pathStyle"],
   gdrive: ["clientId", "account"],
   onedrive: ["clientId", "account"],
@@ -63,6 +64,8 @@ function normalizeConnection(payload, prev) {
     user: text(payload.user),
     password,
     ssl: !!payload.ssl,
+    sslVerify: !!payload.ssl && !!payload.sslVerify,
+    sslCa: payload.ssl && payload.sslVerify ? readCa(payload.sslCa) : "",
   });
   conn.name = text(payload.name) || `${conn.host}:${conn.port}`;
   return conn;

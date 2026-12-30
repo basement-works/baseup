@@ -3,19 +3,26 @@
 /* global api, S, $, esc, I, render, refresh, toast, cfg, openModal, closeModal, topModal, confirmBox, head, emptyState, cell, fmtBytes, shortPath, pad, safeName */
 
 // ====================================================================
-function openTargetModal(existing, onSaved) {
+// result: hasil tes yang langsung ditampilkan saat dialog dibuka.
+function openTargetModal(existing, onSaved, result = null) {
   const isNew = !existing;
   const st = {
     d: existing ? { ...existing } : { type: "smb", name: "", host: "", user: "", domain: "", password: "", port: 22, auth: "password", endpoint: "", region: "", accessKey: "", secretKey: "", bucket: "", preset: "aws" },
     testing: false,
-    result: null,
+    result,
     saving: false,
     showPw: false,
   };
   if (existing) st.d.auth = existing.has_privateKey ? "key" : "password";
+  // Kunci server hanya berlaku untuk alamat tempat ia dikenali.
+  const address = () => `${st.d.host}:${st.d.port || 22}`;
+  let keyAddress = address();
   const secretPh = (f) => (!isNew && existing["has_" + f] ? "•••••• (tidak diubah)" : "");
+  // Form SFTP lebih tinggi dari layar kecil: pastikan hasil tes terlihat.
+  const showResult = () => $(".modal .result")?.scrollIntoView({ block: "nearest" });
   const m = {
     state: st,
+    afterOpen: showResult,
     onBind() {
       st.result = null;
     },
@@ -27,12 +34,12 @@ function openTargetModal(existing, onSaved) {
       if (d.type === "smb") {
         fields = `
           <div class="field"><label>Server</label><input class="input mono" id="tg-host" data-bind="d.host" value="${esc(d.host)}" placeholder="192.168.1.10 atau SERVER-KANTOR"/>
-            <div class="hint">Nama komputer atau IP server Windows/NAS. Partisi (C:, D:) terlihat bila memakai akun administrator server.</div></div>
+            <div class="hint">Nama komputer atau IP.</div></div>
           <div class="row"><div class="field"><label>Username</label><input class="input mono" id="tg-user" data-bind="d.user" value="${esc(d.user || "")}" placeholder="administrator"/></div>
             <div class="field"><label>Domain <span class="muted">(opsional)</span></label><input class="input mono" data-bind="d.domain" value="${esc(d.domain || "")}" placeholder="KANTOR"/></div></div>
           ${pw("password", "Password")}
-          <div class="callout info">${I("info", "s")}<div class="grow">Wajib diisi bila backup dijalankan oleh <b>Service Windows</b>. Kosongkan username untuk memakai akun Windows yang sedang login.</div></div>
-          <div class="callout">${I("wrench", "s")}<div class="grow"><b>Belum punya akun khusus di server, atau partisi ditolak?</b> Buat akun & folder share khusus Baseup dengan satu skrip yang dijalankan di server.</div><button class="btn xs" data-act="tg-setup" ${isNew ? "disabled title='Simpan lokasi dulu'" : ""}>Siapkan server…</button></div>`;
+          <div class="callout info">${I("info", "s")}<div class="grow">Boleh kosong untuk memakai akun Windows Anda, kecuali backup dijalankan <b>Service Windows</b>.</div></div>
+          <div class="callout">${I("wrench", "s")}<div class="grow"><b>Belum punya akun di server?</b> Buat dengan satu skrip.</div><button class="btn xs" data-act="tg-setup" ${isNew ? "disabled title='Simpan lokasi dulu'" : ""}>Siapkan server…</button></div>`;
       } else if (d.type === "sftp") {
         fields = `
           <div class="row r3"><div class="field"><label>Host</label><input class="input mono" id="tg-host" data-bind="d.host" value="${esc(d.host)}" placeholder="203.0.113.10 atau vps.domain.com"/></div>
@@ -50,7 +57,7 @@ function openTargetModal(existing, onSaved) {
         const linked = d.authId || (!isNew && existing.has_refreshToken);
         fields = `
           <div class="cloud-acc ${linked ? "on" : ""}">${I(TARGET_TYPES[d.type].icon, "s")}
-            <div class="grow">${linked ? `<b>Terhubung</b><div class="muted">${esc(d.account || "akun tersimpan")}</div>` : `<b>Belum terhubung</b><div class="muted">Login di browser; password akun tidak disimpan Baseup.</div>`}</div>
+            <div class="grow">${linked ? `<b>Terhubung</b><div class="muted">${esc(d.account || "akun tersimpan")}</div>` : `<b>Belum terhubung</b><div class="muted">Login lewat browser.</div>`}</div>
             <button class="btn ${linked ? "" : "pri"}" data-act="tg-connect" ${st.connecting ? "disabled" : ""}>${st.connecting ? `<span class="spin"></span>Menunggu login…` : linked ? "Hubungkan ulang" : `Hubungkan ${google ? "akun Google" : "akun Microsoft"}`}</button></div>
           <div class="lbl" style="margin:14px 0 8px">Aplikasi OAuth</div>
           <div class="row"><div class="field"><label>Client ID</label><input class="input mono" data-bind="d.clientId" value="${esc(d.clientId || "")}" placeholder="${google ? "xxxx.apps.googleusercontent.com" : "00000000-0000-0000-0000-000000000000"}"/></div>
@@ -59,7 +66,7 @@ function openTargetModal(existing, onSaved) {
             google
               ? "Dari Google Cloud Console: aktifkan Google Drive API, lalu buat OAuth client ID tipe <b>Desktop app</b>."
               : "Dari Azure Portal → App registrations: platform <b>Mobile and desktop</b> dengan redirect URI <span class='mono'>http://localhost</span>, dan aktifkan <b>Allow public client flows</b>."
-          } Cukup sekali; lokasi berikutnya memakai isian yang sama.</div>`;
+          }</div>`;
       } else {
         fields = `
           <div class="field"><label>Provider</label><div class="presets">${S3_PRESETS.map(([k, l]) => `<button class="preset ${d.preset === k ? "on" : ""}" data-act="tg-preset" data-v="${k}">${l}</button>`).join("")}</div></div>
@@ -69,13 +76,13 @@ function openTargetModal(existing, onSaved) {
           <div class="field"><label>Bucket <span class="muted">(opsional)</span></label><input class="input mono" data-bind="d.bucket" value="${esc(d.bucket || "")}" placeholder="isi bila key hanya punya akses ke satu bucket"/></div>`;
       }
       return `<div class="modal md">
-        <div class="m-h"><div class="grow"><h2>${isNew ? "Lokasi simpan baru" : "Ubah lokasi simpan"}</h2><p>Server atau cloud tempat menyimpan hasil backup.</p></div><button class="btn sm icon ghost" data-act="modal-close">${I("x", "s")}</button></div>
+        <div class="m-h"><div class="grow"><h2>${isNew ? "Lokasi simpan baru" : "Ubah lokasi simpan"}</h2></div><button class="btn sm icon ghost" data-act="modal-close">${I("x", "s")}</button></div>
         <div class="m-b">
           <div class="typecards">${["smb", "sftp", "s3", ...CLOUD_TYPES].map((k) => `<button class="typecard ${d.type === k ? "on" : ""}" data-act="tg-type" data-v="${k}" ${isNew ? "" : "disabled"}>${I(TARGET_TYPES[k].icon, "s")}<div><b>${TARGET_TYPES[k].label}</b><br/><small>${TARGET_TYPES[k].desc}</small></div></button>`).join("")}</div>
           <div class="field"><label>Nama lokasi</label><input class="input" id="tg-name" data-bind="d.name" value="${esc(d.name || "")}" placeholder="mis. Server Kantor, NAS Gudang, Cloud R2"/></div>
           ${fields}
           ${st.testing ? `<div class="result"><span class="spin"></span><div>Menghubungkan…</div></div>` : ""}
-          ${r ? `<div class="result ${r.ok ? "ok" : "bad"}">${I(r.ok ? "ok" : "alert", "s")}<div>${r.ok ? `<b>Terhubung</b><div class="muted">${esc(r.info)} · ${r.ms} ms</div>` : `<b>Gagal terhubung</b><div>${esc(r.error)}</div>`}</div></div>` : ""}
+          ${r ? `<div class="result ${r.ok ? "ok" : "bad"}">${I(r.ok ? "ok" : "alert", "s")}<div>${r.ok ? `<b>Terhubung</b><div class="muted">${esc(r.info)} · ${r.ms} ms</div>` : `<b>${r.hostKeyChanged ? "Server ini berbeda dari sebelumnya" : "Gagal terhubung"}</b><div>${esc(r.error)}</div>${r.hostKeyChanged ? `<button class="btn xs" style="margin-top:8px" data-act="tg-trust">Percayai server ini</button>` : ""}`}</div></div>` : ""}
         </div>
         <div class="m-f">
           <button class="btn" data-act="tg-test" ${st.testing ? "disabled" : ""}>${I("zap", "s")}Tes koneksi</button>
@@ -87,6 +94,7 @@ function openTargetModal(existing, onSaved) {
     payload() {
       const d = { ...st.d };
       if (d.type === "sftp") {
+        if (address() !== keyAddress) d.hostKey = "";
         if (d.auth === "key") delete d.password;
         else {
           delete d.privateKey;
@@ -161,12 +169,22 @@ function openTargetModal(existing, onSaved) {
         st.result = null;
         render();
         try {
-          st.result = { ok: true, ...(await api.testTarget({ target: m.payload() })) };
+          const at = address();
+          st.result = await api.testTarget({ target: m.payload() });
+          if (st.result.hostKey) {
+            st.d.hostKey = st.result.hostKey;
+            keyAddress = at;
+          }
         } catch (e) {
           st.result = { ok: false, error: e.message };
         }
         st.testing = false;
         render();
+        showResult();
+      },
+      "tg-trust"() {
+        st.d.hostKey = "";
+        return m.actions["tg-test"]();
       },
       async "tg-save"() {
         const d = st.d;

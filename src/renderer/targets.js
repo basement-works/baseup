@@ -50,7 +50,7 @@ function destField(job, { example = "", mirror = false } = {}) {
       <button class="btn pri" data-act="dest-browse">${I("folder", "s")}Jelajahi…</button>
     </div>
     ${example ? `<div class="hint">Hasil: <span class="mono sel">${esc(example)}</span></div>` : ""}
-    ${bad ? `<div class="hint err">Mode mirror hanya bisa ke komputer ini atau Network share. Pilih Arsip ZIP untuk SFTP, S3, Google Drive, atau OneDrive.</div>` : ""}
+    ${bad ? `<div class="hint err">Mirror hanya bisa ke komputer ini atau Network share.</div>` : ""}
   </div>`;
 }
 

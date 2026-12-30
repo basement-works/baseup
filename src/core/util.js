@@ -164,6 +164,9 @@ function cleanStaleParts(dir, prefix) {
   }
 }
 
+// Pesan OpenSSL/Node saat keaslian sertifikat server tidak bisa dipastikan.
+const CERT_ERROR = /self[- ]signed certificate|unable to (verify the first|get (local )?issuer) certificate|certificate has expired|certificate is not yet valid|does not match certificate/i;
+
 // Ubah error teknis koneksi menjadi pesan yang mudah dipahami.
 function friendlyError(e, c = {}) {
   const msg = (e && e.message) || String(e);
@@ -171,6 +174,7 @@ function friendlyError(e, c = {}) {
   const where = c.host ? `${c.host}:${c.port}` : "";
   if (code === "ECONNREFUSED" || /ECONNREFUSED/.test(msg)) return `Server tidak bisa dihubungi di ${where} — pastikan database menyala dan port benar.`;
   if (code === "ENOTFOUND" || /ENOTFOUND|getaddrinfo/.test(msg)) return `Host "${c.host}" tidak ditemukan — periksa alamat server.`;
+  if (CERT_ERROR.test(msg)) return `Sertifikat server ${where} tidak bisa dipercaya (${msg}). Pilih file sertifikat CA dari penyedia server, atau pastikan alamatnya benar.`;
   if (code === "ETIMEDOUT" || /ETIMEDOUT|timeout/i.test(msg)) return `Koneksi ke ${where} timeout — server lambat, firewall, atau jaringan bermasalah.`;
   if (code === "ER_ACCESS_DENIED_ERROR" || /Access denied|password authentication failed/i.test(msg)) return `Username atau password salah untuk ${c.user || "user ini"}.`;
   if (code === "ER_BAD_DB_ERROR" || /Unknown database|does not exist/i.test(msg)) return `Database tidak ditemukan: ${msg.replace(/^.*?(Unknown database|database)\s*/i, "")}`;

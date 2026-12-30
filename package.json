@@ -15,7 +15,9 @@
     "dist:dir": "electron-builder --win --dir",
     "brand": "electron scripts/make-brand.js",
     "test": "node scripts/test.js",
-    "test:ui": "node scripts/test.js --ui"
+    "test:ui": "node scripts/test.js --ui",
+    "test:e2e": "playwright test -c e2e/app.config.js",
+    "test:e2e:web": "playwright test -c e2e/web.config.js"
   },
   "dependencies": {
     "mysql2": "^3.27.0",
@@ -23,6 +25,7 @@
     "ssh2": "^2.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "fontkit": "^3.1.1"

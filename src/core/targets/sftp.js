@@ -1,10 +1,32 @@
 "use strict";
 // Lokasi simpan: server lewat SFTP (Linux, Windows OpenSSH, VPS/cloud server).
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { Client } = require("ssh2");
 
 const posix = path.posix;
+
+// Kunci server disimpan sebagai "tipe SHA256:sidikjari", format yang sama dengan `ssh-keygen -lf`.
+function hostKeyId(key) {
+  const type = key.subarray(4, 4 + key.readUInt32BE(0)).toString("ascii");
+  return `${type} SHA256:${crypto.createHash("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
+}
+
+// Minta jenis kunci yang sama dengan yang sudah dikenal, agar server yang punya beberapa
+// kunci tidak dikira berubah.
+function hostKeyAlgorithms(known) {
+  const type = known.split(" ")[0];
+  return type === "ssh-rsa" ? ["rsa-sha2-512", "rsa-sha2-256", "ssh-rsa"] : [type];
+}
+
+function hostKeyError(t, seen) {
+  const e = new Error(
+    `Identitas server ${t.host} berubah, jadi Baseup berhenti sebelum mengirim password. Ini wajar bila server baru dipasang ulang. Bila tidak, tanyakan dulu ke pengelola server.${seen ? ` Kunci sekarang: ${seen}` : ""}`,
+  );
+  e.code = "HOST_KEY_CHANGED";
+  return e;
+}
 
 function sftpError(e, t) {
   const m = e && e.message ? e.message : String(e);
@@ -40,11 +62,13 @@ class SftpTarget {
     if (!t.host) return Promise.reject(new Error("Host server belum diisi."));
     return new Promise((resolve, reject) => {
       const conn = new Client();
+      let seen = null; // kunci yang ditunjukkan server
       const fail = (e) => {
         conn.end();
-        reject(sftpError(e, t));
+        const changed = t.hostKey && ((seen && seen !== t.hostKey) || /no matching host key/i.test(e.message));
+        reject(changed ? hostKeyError(t, seen) : sftpError(e, t));
       };
-      conn.once("error", fail);
+      conn.on("error", fail);
       conn.once("ready", () => {
         conn.sftp((err, sftp) => {
           if (err) return fail(err);
@@ -52,6 +76,10 @@ class SftpTarget {
           conn.on("error", () => {});
           this.conn = conn;
           this.sftp = sftp;
+          this.hostKey = seen;
+          // Kenalan pertama: ingat kunci server, lalu wajib sama di koneksi berikutnya.
+          if (!t.hostKey && this.onHostKey) this.onHostKey(seen);
+          t.hostKey = seen;
           resolve();
         });
       });
@@ -69,6 +97,12 @@ class SftpTarget {
         passphrase: t.passphrase || undefined,
         readyTimeout: 20000,
         keepaliveInterval: 15000,
+        algorithms: t.hostKey ? { serverHostKey: hostKeyAlgorithms(t.hostKey) } : undefined,
+        // diperiksa sebelum password atau kunci pengguna dikirim
+        hostVerifier: (key) => {
+          seen = hostKeyId(key);
+          return !t.hostKey || seen === t.hostKey;
+        },
       });
     });
   }
@@ -88,7 +122,7 @@ class SftpTarget {
   async test() {
     await this.prepare();
     const home = await this.call("realpath", ".");
-    return { info: `${this.t.user}@${this.t.host} · home ${home}` };
+    return { info: `${this.t.user}@${this.t.host} · home ${home}`, hostKey: this.hostKey };
   }
 
   async roots() {

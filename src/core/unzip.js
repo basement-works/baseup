@@ -79,6 +79,16 @@ async function openZip(file) {
       entries,
       encrypted: entries.some((x) => x.encrypted),
       stream: (entry, opts) => entryStream(fh, entry, opts),
+      // Cek cepat password sebuah entri tanpa membaca isinya.
+      accepts: async (entry, password) => {
+        try {
+          await openAes(fh, entry, await dataStart(fh, entry), password);
+          return true;
+        } catch (e) {
+          if (e.code === "BAD_PASSWORD") return false;
+          throw e;
+        }
+      },
       close: () => fh.close(),
     };
   } catch (e) {
@@ -105,13 +115,24 @@ function checker(entry) {
   });
 }
 
+// Posisi awal isi entri (setelah header lokalnya).
+async function dataStart(fh, entry) {
+  const lh = await readAt(fh, entry.offset, 30);
+  if (lh.length < 30 || lh.readUInt32LE(0) !== 0x04034b50) throw new Error(`header file "${entry.name}" tidak valid`);
+  return entry.offset + 30 + lh.readUInt16LE(26) + lh.readUInt16LE(28);
+}
+
+async function openAes(fh, entry, start, password) {
+  const head = await readAt(fh, start, SALT_LEN + 2);
+  const auth = await readAt(fh, start + entry.csize - AUTH_LEN, AUTH_LEN);
+  return decryptor(password, head, auth);
+}
+
 // -> array stream untuk dipakai dengan stream.pipeline(...steps, tujuan)
 async function entryStream(fh, entry, { password } = {}) {
   if (entry.encrypted && !entry.aes) throw new Error(`"${entry.name}" memakai enkripsi ZIP lama yang tidak didukung`);
   if (entry.method !== 0 && entry.method !== 8) throw new Error(`metode kompresi ${entry.method} pada "${entry.name}" tidak dikenal`);
-  const lh = await readAt(fh, entry.offset, 30);
-  if (lh.length < 30 || lh.readUInt32LE(0) !== 0x04034b50) throw new Error(`header file "${entry.name}" tidak valid`);
-  let start = entry.offset + 30 + lh.readUInt16LE(26) + lh.readUInt16LE(28);
+  let start = await dataStart(fh, entry);
   let len = entry.csize;
   const steps = [];
   if (entry.aes) {
@@ -120,9 +141,7 @@ async function entryStream(fh, entry, { password } = {}) {
       e.code = "NEED_PASSWORD";
       throw e;
     }
-    const head = await readAt(fh, start, SALT_LEN + 2);
-    const auth = await readAt(fh, start + len - AUTH_LEN, AUTH_LEN);
-    const dec = decryptor(password, head, auth);
+    const dec = await openAes(fh, entry, start, password);
     start += SALT_LEN + 2;
     len -= SALT_LEN + 2 + AUTH_LEN;
     steps.push(len > 0 ? fs.createReadStream(null, { fd: fh.fd, start, end: start + len - 1, autoClose: false }) : emptyStream(), dec);

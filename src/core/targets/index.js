@@ -32,13 +32,23 @@ function createTarget(t) {
   throw new Error(`Tipe lokasi simpan tidak dikenal: ${t.type}`);
 }
 
+// Simpan kunci server SFTP yang baru dikenal, kecuali lokasinya sudah berubah sementara itu.
+function rememberHostKey(id, host, key) {
+  const cfg = store.loadConfig();
+  const t = (cfg.targets || []).find((x) => x.id === id);
+  if (!t || t.hostKey || t.host !== host) return;
+  t.hostKey = key;
+  store.saveConfig(cfg);
+}
+
 // Target untuk sebuah job (targetId kosong = komputer ini).
 function targetFor(cfg, targetId) {
   if (!targetId) return createTarget(null);
   const t = (cfg.targets || []).find((x) => x.id === targetId);
-  if (!t) throw new Error("Lokasi simpan untuk jadwal ini sudah dihapus. Ubah jadwal dan pilih lokasi baru.");
+  if (!t) throw new Error("Lokasi simpan ini sudah dihapus. Pilih lokasi lain.");
   const inst = createTarget(decryptTarget(t));
   inst.name = t.name;
+  inst.onHostKey = (key) => rememberHostKey(t.id, t.host, key);
   return inst;
 }
 

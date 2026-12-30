@@ -11,7 +11,7 @@ const ASSETS = path.join(SRC, "..", "assets");
 // Warna bilah judul mengikuti tema tampilan (lihat styles.css: --bg).
 const TITLEBAR = {
   light: { color: "#ffffff", symbolColor: "#0a0a0a" },
-  dark: { color: "#0a0a0b", symbolColor: "#ededed" },
+  dark: { color: "#121215", symbolColor: "#f3f2ef" },
 };
 
 let options = {};

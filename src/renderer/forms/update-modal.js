@@ -45,9 +45,9 @@ function openUpdateModal() {
       }
       const install =
         u.phase === "ready" || busy
-          ? `<div class="callout info upd-note">${I("info", "s")}<div class="grow">Windows meminta izin Administrator, lalu Baseup tertutup sebentar dan terbuka lagi otomatis. Service Windows (bila terpasang) dihentikan sementara selama pemasangan. Jadwal, koneksi, dan pengaturan tidak berubah.</div></div>`
+          ? `<div class="callout info upd-note">${I("info", "s")}<div class="grow">Windows akan meminta izin Administrator. Baseup lalu tertutup dan terbuka lagi sendiri.</div></div>`
           : "";
-      const dev = u.packaged === false && (u.phase === "ready" || u.phase === "available") ? `<div class="callout warn upd-note">${I("alert", "s")}<div class="grow">Mode development: update bisa diunduh, tapi hanya bisa dipasang dari aplikasi yang terpasang.</div></div>` : "";
+      const dev = u.packaged === false && (u.phase === "ready" || u.phase === "available") ? `<div class="callout warn upd-note">${I("alert", "s")}<div class="grow">Mode development: update tidak bisa dipasang.</div></div>` : "";
 
       let footer;
       if (u.phase === "downloading") footer = `<button class="btn" data-act="upd-cancel">Batalkan unduhan</button>`;

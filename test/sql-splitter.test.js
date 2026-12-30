@@ -55,3 +55,19 @@ test("SQLite: backslash bukan escape, titik koma di badan trigger tidak memecah"
   assert.equal(st[0].sql, "INSERT INTO t VALUES ('C:\\')");
   assert.match(st[1].sql, /UPDATE x SET y=1; END$/);
 });
+
+test("MySQL: DELIMITER setelah komentar, seperti di dump Baseup dengan trigger", () => {
+  const sql = "INSERT INTO a VALUES (1);\n--\n-- Trigger\n--\n\nDELIMITER ;;\nCREATE TRIGGER t BEFORE INSERT ON a FOR EACH ROW BEGIN SET NEW.v=1; END;;\nDELIMITER ;\n\n# lagi\n/* x */ DELIMITER $$\nCALL p()$$\nDELIMITER ;\nSELECT 'd', delimiter FROM a;";
+  for (const size of [1, 7, sql.length]) {
+    const s = new SqlSplitter();
+    const out = [];
+    for (let i = 0; i < sql.length; i += size) out.push(...s.push(sql.slice(i, i + size)));
+    out.push(...s.end());
+    assert.deepEqual(out.map((x) => x.sql.replace(/^(--.*\n|\s)+/, "")), [
+      "INSERT INTO a VALUES (1)",
+      "CREATE TRIGGER t BEFORE INSERT ON a FOR EACH ROW BEGIN SET NEW.v=1; END",
+      "CALL p()",
+      "SELECT 'd', delimiter FROM a",
+    ]);
+  }
+});

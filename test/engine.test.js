@@ -59,6 +59,7 @@ test("jadwal yang terlewat dicatat sebagai peringatan", async () => {
 });
 
 test("pemeriksaan berkala: backup tertinggal dan disk hampir penuh", async () => {
+  while (engine.healthRunning) await sleep(50); // pemeriksaan otomatis mungkin masih berjalan
   await engine.runHealth();
   const h = health();
   assert.equal(h["stale:j1"].ok, false);

@@ -133,6 +133,96 @@ app.whenReady().then(async () => {
     await closeModals();
   });
 
+  // Dialog file bawaan Windows diganti jawaban tetap; sisanya berjalan sungguhan.
+  const { dialog } = require("electron");
+  const settingsFile = path.join(DIR, "pindah.baseup");
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: settingsFile });
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [settingsFile] });
+  const type = (sel, v) => js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)throw new Error("tidak ada: "+${JSON.stringify(sel)});e.value=${JSON.stringify(v)};e.dispatchEvent(new Event("input",{bubbles:true}))})()`);
+  const shot = async (name) => {
+    if (!process.env.SHOTS) return;
+    win.webContents.invalidate();
+    await wait(700);
+    fs.writeFileSync(path.join(process.env.SHOTS, `${name}.png`), (await win.webContents.capturePage()).toPNG());
+  };
+
+  await step("restore dari file pilihan tanpa riwayat", async () => {
+    await js(`api.clearHistory().then(loadHistory)`);
+    await js(`go("history")`);
+    await shot("riwayat-kosong");
+    await click(`[data-act="restore-file"]`);
+    await type("#br-path", path.join(DIR, "out", "toko"));
+    await js(`topModal().actions["br-go"]()`);
+    await until(`!!document.querySelector('[data-act="br-file"]')`);
+    await shot("pilih-file");
+    await click(`[data-act="br-file"]`);
+    await until(`!!document.querySelector('[data-act="rs-go"]')`);
+    // password jadwal cocok, jadi tidak ditanya lagi; jenis SQLite dikenali
+    if (await js(`!!document.getElementById("rs-pw")`)) throw new Error("password tidak perlu ditanyakan");
+    await shot("restore-file");
+    await click(`[data-act="rs-go"]`);
+    await until(`!!(topModal() && topModal().state.result)`, 30000);
+    await closeModals();
+    const r = new DatabaseSync(path.join(DIR, "out", "toko.db"), { readOnly: true });
+    const n = r.prepare("SELECT COUNT(*) n FROM produk").get().n;
+    r.close();
+    if (n !== 2) throw new Error(`isi hasil restore salah: ${n}`);
+  });
+
+  await step("restore MySQL di PC tanpa koneksi: diminta menghubungkan server", async () => {
+    fs.writeFileSync(path.join(DIR, "out", "gudang.sql"), "-- MySQL dump 10.13\n");
+    await js(`api.inspectBackup({ targetId: null, path: ${JSON.stringify(path.join(DIR, "out", "gudang.sql"))} }).then((r) => openRestoreDialog(r.info, { source: { targetId: null, path: r.info.path } }))`);
+    if (!(await js(`document.querySelector('[data-act="rs-go"]').disabled`))) throw new Error("restore harus menunggu koneksi");
+    await shot("restore-tanpa-koneksi");
+    await click(`[data-act="rs-conn"]`);
+    await until(`topModal().state.d && topModal().state.d.type === "mysql"`);
+    await click(`[data-bind="d.ssl"]`);
+    await shot("koneksi-ssl");
+    await closeModals();
+  });
+
+  await step("pindah komputer: simpan pengaturan lalu pulihkan", async () => {
+    await js(`go("settings")`);
+    await click(`[data-act="settings-export"]`);
+    await type("#tr-pw", "kunci-pindah-1");
+    await type("#tr-again", "kunci-pindah-1");
+    await shot("simpan-pengaturan");
+    await click(`[data-act="tr-save"]`);
+    await until(`!topModal()`);
+    await js(`api.deleteJob("j2").then(refresh)`);
+    await until(`cfg().jobs.length === 1`);
+    await click(`[data-act="settings-import"]`);
+    await until(`!!document.getElementById("tr-pw")`);
+    await type("#tr-pw", "salah-salah");
+    await click(`[data-act="tr-open"]`);
+    await until(`/Password salah/.test(topModal().state.error)`);
+    await type("#tr-pw", "kunci-pindah-1");
+    await click(`[data-act="tr-open"]`);
+    await until(`!!topModal().state.info`);
+    await shot("pulihkan-pengaturan");
+    await click(`[data-act="tr-apply"]`);
+    await until(`!topModal() && cfg().jobs.length === 2`);
+  });
+
+  if (process.env.SHOTS) {
+    for (const theme of ["dark", "light"]) {
+      await js(`api.saveSettings({ theme: "${theme}" }).then(refresh)`);
+      for (const p of ["overview", "db", "connections", "targets", "history", "settings"]) {
+        await js(`go("${p}")`);
+        await shot(`${theme}-${p}`);
+      }
+    }
+    await js(`api.saveSettings({ theme: "dark" }).then(refresh)`);
+    await js(`(()=>{openDbWizard(cfg().jobs[0]);const m=topModal();m.state.maxStep=3;m.state.step=2;render()})()`);
+    await shot("wizard-simpan");
+    await closeModals();
+    await js(`(()=>{const e=[...document.querySelectorAll(".set h3")].find((x)=>x.textContent==="Pindah komputer");e.scrollIntoView()})()`);
+    await shot("kartu-pindah");
+    await js(`openTargetModal({ id: "x", type: "sftp", name: "VPS", host: "vps.toko.id", port: 22, user: "backup" }, null, { ok: false, hostKeyChanged: true, error: "Identitas server vps.toko.id berubah, jadi Baseup berhenti sebelum mengirim password. Ini wajar bila server baru dipasang ulang. Bila tidak, tanyakan dulu ke pengelola server." })`);
+    await shot("server-berubah");
+    await closeModals();
+  }
+
   await step("tur pengenalan: maju sampai selesai", async () => {
     await js(`Tour.start()`);
     for (let i = 0; i < 9; i++) await click(`[data-tour="next"]`); // sambutan + 8 menu

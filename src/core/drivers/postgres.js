@@ -3,6 +3,7 @@
 // 100% kompatibel; koneksi/daftar database memakai library `pg`.
 const { Client } = require("pg");
 const { findTool, pipeTool } = require("../tools");
+const { sslOptions, pgSslEnv } = require("../tls");
 
 function client(c, database) {
   return new Client({
@@ -11,7 +12,7 @@ function client(c, database) {
     user: c.user,
     password: c.password || undefined,
     database: database || c.maintenanceDb || "postgres",
-    ssl: c.ssl ? { rejectUnauthorized: false } : undefined,
+    ssl: sslOptions(c),
     connectionTimeoutMillis: 15000,
   });
 }
@@ -70,7 +71,7 @@ async function dump(c, db, writer, opt, onProgress, signal, settings) {
   await pipeTool(
     exe,
     args,
-    { PGPASSWORD: c.password || "", PGSSLMODE: c.ssl ? "require" : "prefer" },
+    { PGPASSWORD: c.password || "", ...pgSslEnv(c) },
     writer,
     {
       signal,

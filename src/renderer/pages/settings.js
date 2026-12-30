@@ -15,7 +15,7 @@ async function loadSettingsExtras() {
   render();
 }
 
-const opt = (key, t, s, on) => `<div class="opt"><div class="grow"><div class="t">${t}</div><div class="s">${s}</div></div><label class="sw"><input type="checkbox" data-act="set-toggle" data-key="${key}" ${on ? "checked" : ""}/><span></span></label></div>`;
+const opt = (key, t, s, on) => `<div class="opt"><div class="grow"><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ""}</div><label class="sw"><input type="checkbox" data-act="set-toggle" data-key="${key}" ${on ? "checked" : ""}/><span></span></label></div>`;
 
 function pageSettings() {
   const s = settings();
@@ -38,26 +38,24 @@ function pageSettings() {
   const trayBtn = svcInstalled ? `<button class="btn sm" data-act="svc-uninstall">${I("layers", "xs")}Beralih ke mode tray</button>` : "";
 
   return (
-    head("Pengaturan", "Cara Baseup bekerja, kapan ia bersuara, dan tampilannya.") +
+    head("Pengaturan", "") +
     `<div class="card set"><div class="card-b">
-      <h3>Layanan latar belakang</h3>
-      <p class="d">Scheduler berjalan terpisah dari jendela, jadi menutup jendela tidak menghentikan backup. Hanya satu mode yang aktif pada satu waktu.</p>
+      <h3>Berjalan di latar belakang</h3>
       <div class="modes">
         <div class="mode ${trayOn ? "on" : ""}"><div class="h">${I("layers", "s")}Mode tray${trayOn ? `<span class="badge success">Aktif</span>` : ""}</div>
-          <p>Berjalan di system tray dan otomatis aktif saat login Windows. Cocok untuk PC/laptop.</p>${trayBtn}</div>
+          <p>Untuk PC dan laptop.</p>${trayBtn}</div>
         <div class="mode ${agentOn ? "on" : ""}"><div class="h">${I("shield", "s")}Service Windows${agentOn ? `<span class="badge success">Aktif</span>` : svcInstalled ? `<span class="badge warning">Tidak berjalan</span>` : ""}</div>
-          <p>Berjalan sejak komputer menyala, tanpa login, walau aplikasi ditutup. Cocok untuk server.</p>${svcBtns}</div>
+          <p>Untuk server. Berjalan tanpa login.</p>${svcBtns}</div>
       </div>
-      ${agentOn ? `<div class="callout info" style="margin-bottom:12px">${I("info", "s")}<div class="grow">Service berjalan sebagai akun <b>SYSTEM</b>. Untuk menyimpan ke folder di server lain, gunakan <b>Lokasi simpan</b> tipe Network share dengan username & password server.</div></div>` : ""}
-      ${opt("startWithWindows", "Jalankan saat Windows login", "Baseup langsung siaga di tray setiap kali kamu login.", s.startWithWindows)}
-      ${opt("closeToTray", "Tombol × menyembunyikan ke tray", "Matikan jika ingin × benar-benar keluar (jadwal berhenti, kecuali service terpasang).", s.closeToTray)}
-      ${opt("catchUpMissed", "Jalankan backup yang terlewat", "Jika komputer mati saat jadwal tiba, backup dijalankan begitu Baseup aktif kembali.", s.catchUpMissed)}
+      ${agentOn ? `<div class="callout info" style="margin-bottom:12px">${I("info", "s")}<div class="grow">Untuk menyimpan ke server lain, tambahkan <b>Network share</b> di Lokasi simpan.</div></div>` : ""}
+      ${opt("startWithWindows", "Buka saat login Windows", "", s.startWithWindows)}
+      ${opt("closeToTray", "Tetap berjalan saat jendela ditutup", "", s.closeToTray)}
+      ${opt("catchUpMissed", "Susulkan backup yang terlewat", "Misalnya karena komputer mati.", s.catchUpMissed)}
     </div></div>
 
     <div class="card set"><div class="card-b">
       <h3>Keamanan</h3>
-      <p class="d">Minta password setiap kali Baseup dibuka, termasuk saat dibuka lagi dari tray. Backup terjadwal tetap berjalan selama aplikasi terkunci.</p>
-      <div class="opt"><div class="grow"><div class="t">Password aplikasi</div><div class="s">${S.snap.passwordEnabled ? "Aktif. Aplikasi juga terkunci saat Windows dikunci." : "Belum aktif. Siapa pun yang memakai komputer ini bisa membuka Baseup."}</div></div>
+      <div class="opt"><div class="grow"><div class="t">Password aplikasi</div><div class="s">${S.snap.passwordEnabled ? "Aktif" : "Diminta setiap kali Baseup dibuka."}</div></div>
         ${
           S.snap.passwordEnabled
             ? `<div class="ig"><button class="btn sm" data-act="lock-now">${I("lock", "xs")}Kunci sekarang</button><button class="btn sm" data-act="pw-change">Ganti</button><button class="btn sm danger" data-act="pw-remove">Matikan</button></div>`
@@ -67,8 +65,7 @@ function pageSettings() {
 
     <div class="card set"><div class="card-b">
       <h3>Notifikasi</h3>
-      <p class="d">Notifikasi Windows saat backup selesai, gagal, atau saat koneksi/folder bermasalah.</p>
-      <div class="opt"><div class="grow"><div class="t">Tampilkan notifikasi</div><div class="s">Semua event tetap tercatat di ikon lonceng.</div></div>
+      <div class="opt"><div class="grow"><div class="t">Notifikasi Windows</div></div>
         <div class="seg">${[
           ["all", "Semua"],
           ["failure", "Hanya masalah"],
@@ -76,7 +73,7 @@ function pageSettings() {
         ]
           .map(([v, l]) => `<button class="${s.notify === v ? "on" : ""}" data-act="set-val" data-key="notify" data-v="${v}">${l}</button>`)
           .join("")}</div></div>
-      <div class="opt"><div class="grow"><div class="t">Pemeriksaan koneksi & folder</div><div class="s">Cek berkala apakah database bisa dihubungi dan folder bisa diakses, lalu beri tahu bila bermasalah.</div></div>
+      <div class="opt"><div class="grow"><div class="t">Periksa koneksi dan folder</div></div>
         <select class="input" style="width:150px" data-act="set-health">${[
           [0, "Mati"],
           [5, "Tiap 5 menit"],
@@ -89,14 +86,13 @@ function pageSettings() {
     </div></div>
 
     <div class="card set"><div class="card-b">
-      <h3>Penyimpanan default</h3>
-      <p class="d">Folder tujuan awal untuk jadwal baru.</p>
+      <h3>Folder backup bawaan</h3>
       <div class="ig"><input class="input mono" value="${esc(s.defaultDestination)}" data-act="set-dest"/><button class="btn" data-act="pick-default-dest">Pilih…</button><button class="btn icon" title="Buka folder" data-act="open-path" data-path="${esc(s.defaultDestination)}">${I("ext", "s")}</button></div>
     </div></div>
 
     <div class="card set"><div class="card-b">
       <h3>Tool eksternal <span class="muted" style="font-weight:400;font-size:12px">opsional</span></h3>
-      <p class="d">MySQL/MariaDB dan SQLite tidak butuh tool tambahan. <span class="mono">mysqldump</span> hanya dipakai bila dipilih di jadwal; PostgreSQL butuh <span class="mono">pg_dump</span>.</p>
+      <p class="d">Hanya PostgreSQL yang membutuhkan <span class="mono">pg_dump</span>.</p>
       ${toolField("mysqldumpPath", "mysqldump", s.mysqldumpPath, tools.mysqldump)}
       ${toolField("pgDumpPath", "pg_dump", s.pgDumpPath, tools.pg_dump)}
     </div></div>
@@ -114,14 +110,22 @@ function pageSettings() {
     </div></div>
 
     <div class="card set"><div class="card-b">
+      <h3>Pindah komputer</h3>
+      <div class="opt"><div class="grow"><div class="t">Simpan pengaturan</div><div class="s">Semua jadwal, koneksi, dan password dalam satu file terkunci.</div></div>
+        <button class="btn sm" data-act="settings-export">Simpan…</button></div>
+      <div class="opt"><div class="grow"><div class="t">Pulihkan pengaturan</div></div>
+        <button class="btn sm" data-act="settings-import">Buka file…</button></div>
+    </div></div>
+
+    <div class="card set"><div class="card-b">
       <h3>Tentang</h3>
       ${updateRows(s)}
-      <div class="opt"><div class="grow"><div class="t">Data aplikasi</div><div class="s">Dibuat oleh <b>Basement Works</b> · <span class="mono sel">${esc(S.snap.dataDir)}</span></div></div>
-        <button class="btn sm" data-act="open-path" data-path="${esc(S.snap.dataDir)}">Buka folder data</button></div>
-      <div class="opt"><div class="grow"><div class="t">Tur pengenalan</div><div class="s">Penjelasan singkat fungsi setiap menu dan langkah pemakaiannya.</div></div>
+      <div class="opt"><div class="grow"><div class="t">Data aplikasi</div><div class="s"><span class="mono sel">${esc(S.snap.dataDir)}</span></div></div>
+        <button class="btn sm" data-act="open-path" data-path="${esc(S.snap.dataDir)}">Buka folder</button></div>
+      <div class="opt"><div class="grow"><div class="t">Tur pengenalan</div></div>
         <button class="btn sm" data-act="tour">${I("compass", "xs")}Mulai tur</button></div>
-      ${settings().checklistHidden ? `<div class="opt"><div class="grow"><div class="t">Checklist Mulai cepat</div><div class="s">Tampilkan lagi panduan langkah awal di Ringkasan.</div></div><button class="btn sm" data-act="qs-show">Tampilkan</button></div>` : ""}
-      <div class="opt"><div class="grow"><div class="t">Keluar sepenuhnya</div><div class="s">Menghentikan aplikasi & scheduler di aplikasi ini. Service Windows (bila terpasang) tetap berjalan.</div></div>
+      ${settings().checklistHidden ? `<div class="opt"><div class="grow"><div class="t">Panduan Mulai cepat</div></div><button class="btn sm" data-act="qs-show">Tampilkan</button></div>` : ""}
+      <div class="opt"><div class="grow"><div class="t">Keluar sepenuhnya</div><div class="s">Backup terjadwal ikut berhenti, kecuali Service Windows terpasang.</div></div>
         <button class="btn sm danger" data-act="quit-app">${I("power", "xs")}Keluar</button></div>
     </div></div>`
   );
@@ -149,10 +153,10 @@ function updateRows(s) {
   return `
     <div class="opt upd-row"><div class="upd-logo"><img src="../../assets/logo.svg" alt=""/></div>
       <div class="grow"><div class="t">Baseup <span class="muted num">v${esc(S.snap.version)}</span></div><div class="s">${status}</div></div>${btn}</div>
-    ${opt("autoUpdateCheck", "Periksa update otomatis", "Saat Baseup dibuka dan tiap 12 jam. Tidak ada yang dipasang tanpa izinmu.", s.autoUpdateCheck !== false)}
+    ${opt("autoUpdateCheck", "Periksa update otomatis", "", s.autoUpdateCheck !== false)}
     <div class="field" style="margin:10px 0 4px"><label>Sumber update</label>
       <input class="input mono" data-act="set-update-source" value="${esc(s.updateSource || "")}" placeholder="${esc(u.source || "github:pemilik/repo")}"/>
-      <div class="hint">Kosongkan untuk memakai bawaan. Bisa <span class="mono">github:pemilik/repo</span>, URL folder berisi <span class="mono">latest.yml</span>, atau folder jaringan seperti <span class="mono">\\\\server\\update</span>.</div></div>`;
+      <div class="hint">Kosongkan untuk memakai bawaan.</div></div>`;
 }
 
 function toolField(key, name, val, detected) {
@@ -162,6 +166,8 @@ function toolField(key, name, val, detected) {
 }
 
 Object.assign(ACTIONS, {
+  "settings-export": () => openExportModal(),
+  "settings-import": () => openImportModal(),
   async "update-check"() {
     const u = await api.checkUpdate();
     if (u.phase === "available" || u.phase === "ready") openUpdateModal();
@@ -230,7 +236,7 @@ Object.assign(ACTIONS, {
     loadSettingsExtras();
   },
   async "quit-app"() {
-    if (await confirmBox({ title: "Keluar dari Baseup?", message: "Scheduler di aplikasi ini berhenti. Tanpa Service Windows, backup terjadwal tidak berjalan sampai Baseup dibuka lagi.", okText: "Keluar", danger: true })) api.quit();
+    if (await confirmBox({ title: "Keluar dari Baseup?", message: "Tanpa Service Windows, backup terjadwal berhenti sampai Baseup dibuka lagi.", okText: "Keluar", danger: true })) api.quit();
   },
 });
 

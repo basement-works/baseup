@@ -66,16 +66,17 @@ function smbNotice(st) {
   const offline = atRoot && st.entries.filter((e) => e.status === "offline").map((e) => e.name);
   let html = `<div class="br-who">${I("shield", "xs")}Login ke <b>\\\\${esc(String(t.host).replace(/^\\+/, ""))}</b> sebagai <b>${esc(who)}</b><button class="btn xs ghost" data-act="br-edit">Ganti akun</button><button class="btn xs ghost" data-act="br-setup">${I("wrench", "xs")}Siapkan server…</button></div>`;
   if (deniedAdmin) {
-    html += `<div class="callout warn br-callout">${I("alert", "s")}<div class="grow"><b>Partisi ditolak walau akun administrator?</b> Ini pembatasan bawaan Windows: akun administrator <i>lokal</i> yang login lewat jaringan kehilangan hak admin, sehingga partisi (C$, E$, …) ditolak. Solusi yang disarankan: <b>Siapkan server</b> untuk membuat akun & folder share khusus Baseup di partisi yang kamu pilih.</div><button class="btn xs pri" data-act="br-setup">Siapkan server…</button></div>`;
+    html += `<div class="callout warn br-callout">${I("alert", "s")}<div class="grow"><b>Partisi ditolak walau akun administrator?</b> Windows membatasi akun admin lokal lewat jaringan. Buat akun dan folder khusus lewat <b>Siapkan server</b>.</div><button class="btn xs pri" data-act="br-setup">Siapkan server…</button></div>`;
   }
   if (offline && offline.length) {
-    html += `<div class="callout br-callout">${I("info", "s")}<div class="grow">Share <b>${offline.map(esc).join(", ")}</b> tidak bisa dibuka karena drive-nya sedang tidak terpasang atau terlepas di server, bukan karena izin akun.</div></div>`;
+    html += `<div class="callout br-callout">${I("info", "s")}<div class="grow">Share <b>${offline.map(esc).join(", ")}</b> tidak bisa dibuka karena drive-nya terlepas di server.</div></div>`;
   }
   return html;
 }
 
-function openBrowser({ targetId = null, path = "", onPick, title = "Pilih folder tujuan" }) {
-  const st = { targetId, path: "", entries: [], loading: false, error: null, newFolder: null, typed: "", space: null, req: 0 };
+// files: true = memilih satu file backup, bukan folder.
+function openBrowser({ targetId = null, path = "", onPick, title = "Pilih folder tujuan", files = false }) {
+  const st = { targetId, path: "", entries: [], files: [], loading: false, error: null, newFolder: null, typed: "", space: null, req: 0 };
   const load = async (p) => {
     const req = ++st.req;
     st.loading = true;
@@ -83,16 +84,18 @@ function openBrowser({ targetId = null, path = "", onPick, title = "Pilih folder
     st.newFolder = null;
     render();
     try {
-      const r = await api.browse({ targetId: st.targetId, path: p });
+      const r = await api.browse({ targetId: st.targetId, path: p, files });
       if (req !== st.req) return;
       st.path = r.path;
       st.typed = r.path;
       st.entries = r.entries;
+      st.files = r.files || [];
       st.space = r.space || null;
     } catch (e) {
       if (req !== st.req) return;
       st.error = e.message;
       st.entries = [];
+      st.files = [];
       st.path = p;
       st.typed = p;
     }
@@ -102,6 +105,10 @@ function openBrowser({ targetId = null, path = "", onPick, title = "Pilih folder
     if (list) list.scrollTop = 0;
   };
   const icon = (e) => (e.kind === "drive" ? "hdd" : e.kind === "share" ? "server" : e.kind === "bucket" ? "archive" : "folder");
+  const fileRow = (f, i) => `<div class="br-row" data-act="br-file" data-i="${i}" data-key="${esc(f.path)}">
+      <span class="br-ic file">${I(/\.sql(\.gz|\.zip)?$/i.test(f.name) ? "db" : "archive", "s")}</span>
+      <span class="br-n"><b class="trunc">${esc(f.name)}</b><span class="br-meta muted num">${fmtDate(f.mtimeMs)}<span class="sep">·</span>${fmtBytes(f.size)}</span></span>
+      ${I("right", "xs")}</div>`;
   const m = {
     state: st,
     render() {
@@ -112,8 +119,9 @@ function openBrowser({ targetId = null, path = "", onPick, title = "Pilih folder
         ? `<div class="br-empty"><span class="spin"></span><span class="muted">Memuat…</span></div>`
         : st.error
           ? `<div class="br-empty err">${I("alert")}<div><b>Tidak bisa membuka lokasi ini</b><div>${esc(st.error)}</div><div class="ig" style="justify-content:center;margin-top:10px"><button class="btn sm" data-act="br-reload">${I("refresh", "xs")}Coba lagi</button>${st.targetId ? `<button class="btn sm" data-act="br-edit">${I("edit", "xs")}Ubah kredensial</button>` : ""}</div></div></div>`
-          : st.entries.length
-            ? st.entries
+          : st.entries.length || st.files.length
+            ? st.files.map(fileRow).join("") +
+              st.entries
                 .map(
                   (e, i) => `<div class="br-row ${e.status && e.status !== "ok" ? "dim" : ""}" data-act="br-open" data-i="${i}" data-key="${esc(e.path)}">
                     <span class="br-ic ${e.kind}">${I(icon(e), "s")}</span>
@@ -121,13 +129,13 @@ function openBrowser({ targetId = null, path = "", onPick, title = "Pilih folder
                     ${I("right", "xs")}</div>`,
                 )
                 .join("")
-            : `<div class="br-empty"><span class="muted">${st.path ? "Folder ini kosong. Pilih saja, atau buat folder baru." : "Tidak ada lokasi yang bisa ditampilkan."}</span></div>`;
+            : `<div class="br-empty"><span class="muted">${!st.path ? "Tidak ada lokasi yang bisa ditampilkan." : files ? "Tidak ada file backup di folder ini." : "Folder ini kosong. Pilih saja, atau buat folder baru."}</span></div>`;
       const newRow =
         st.newFolder !== null
           ? `<div class="br-row new" data-key="__new"><span class="br-ic">${I("folder", "s")}</span><input class="input sm" id="br-new" placeholder="Nama folder baru" value="${esc(st.newFolder)}" data-bind="newFolder" data-enter="br-create"/><button class="btn xs pri" data-act="br-create">Buat</button><button class="btn xs ghost" data-act="br-new-cancel">Batal</button></div>`
           : "";
       return `<div class="modal xl">
-        <div class="m-h"><div class="grow"><h2>${esc(title)}</h2><p>Jelajahi komputer ini, server di jaringan, atau cloud storage.</p></div><button class="btn sm icon ghost" data-act="modal-close">${I("x", "s")}</button></div>
+        <div class="m-h"><div class="grow"><h2>${esc(title)}</h2><p>${files ? "File .sql, .sql.gz, atau .zip" : ""}</p></div><button class="btn sm icon ghost" data-act="modal-close">${I("x", "s")}</button></div>
         <div class="br">
           <aside class="br-side">
             <div class="br-sec">Lokasi</div>
@@ -152,9 +160,9 @@ function openBrowser({ targetId = null, path = "", onPick, title = "Pilih folder
         </div>
         <div class="m-f">
           <div class="iw" style="flex:1"><span class="pfx">${I("folder", "s")}</span><input class="input mono" id="br-path" value="${esc(st.typed)}" placeholder="Ketik path lalu Enter" data-bind="typed" data-enter="br-go"/></div>
-          <button class="btn" data-act="br-new" ${st.path && !st.error ? "" : "disabled"}>${I("plus", "s")}Folder baru</button>
+          ${files ? "" : `<button class="btn" data-act="br-new" ${st.path && !st.error ? "" : "disabled"}>${I("plus", "s")}Folder baru</button>`}
           <button class="btn ghost" data-act="modal-close">Batal</button>
-          <button class="btn pri" data-act="br-pick" ${canPick && !st.error ? "" : "disabled"}>Pilih folder ini</button>
+          ${files ? "" : `<button class="btn pri" data-act="br-pick" ${canPick && !st.error ? "" : "disabled"}>Pilih folder ini</button>`}
         </div></div>`;
     },
     actions: {
@@ -165,6 +173,12 @@ function openBrowser({ targetId = null, path = "", onPick, title = "Pilih folder
       "br-open"(el) {
         const e = st.entries[Number(el.dataset.i)];
         if (e) load(e.path);
+      },
+      "br-file"(el) {
+        const f = st.files[Number(el.dataset.i)];
+        if (!f) return;
+        closeModal();
+        return onPick({ targetId: st.targetId, path: f.path, size: f.size });
       },
       "br-crumb": (el) => load(el.dataset.p),
       "br-up"() {

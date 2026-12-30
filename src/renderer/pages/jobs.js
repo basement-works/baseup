@@ -20,7 +20,7 @@ function pageJobs(kind) {
   const newAct = files ? "new-files" : "new-db";
   let html = head(
     files ? "Backup Folder & File" : "Backup Database",
-    files ? "Folder aplikasi atau sistem (mis. <span class='mono'>C:\\xampp\\htdocs</span>) jadi arsip ZIP atau mirror 1:1." : "Dump .sql utuh, struktur plus data, otomatis sesuai jadwal.",
+    "",
     `<button class="btn pri" data-act="${newAct}">${I("plus", "s")}Jadwal baru</button>`,
   );
   if (!all.length) {
@@ -29,7 +29,7 @@ function pageJobs(kind) {
       `<div class="card">${emptyState(
         files ? "folder" : "db",
         files ? "Belum ada backup folder" : "Belum ada backup database",
-        files ? "Pilih folder yang mau diamankan: folder web XAMPP, dokumen, atau konfigurasi server." : "Pilih koneksi dan database, tentukan jadwalnya, selesai.",
+        "",
         `<button class="btn pri" data-act="${newAct}">${I("plus", "s")}Buat jadwal</button>`,
       )}</div>`
     );
@@ -81,7 +81,7 @@ function jobRow(j) {
   const desc = Sched.describe(j.schedule);
 
   const next = !j.enabled
-    ? cell(`<span class="muted">Dijeda</span>`, "tidak terjadwal")
+    ? cell(`<span class="muted">Dijeda</span>`, "")
     : st.retryAt && !run && !pend
       ? cell(`<span class="num" style="color:var(--amber)">${fmtDayTime(st.retryAt)}</span>`, `coba ulang ke-${st.retryAttempt || 1}`)
       : st.nextRunAt
@@ -89,7 +89,7 @@ function jobRow(j) {
       : cell(`<span class="muted">Selesai</span>`, "jadwal sekali sudah jalan");
   const lastCell = st.lastRunAt
     ? cell(badge(st.lastStatus), `${rel(st.lastRunAt)}${last && last.totalBytes ? `<span class="sep">·</span>${fmtBytes(last.totalBytes)}` : ""}`, "c-last")
-    : cell(`<span class="muted">Belum pernah</span>`, "jalankan untuk menguji", "c-last");
+    : cell(`<span class="muted">Belum pernah</span>`, "", "c-last");
   return `
     <div class="tr body jobs-grid ${j.enabled ? "" : "off"}" data-act="edit-job" data-id="${j.id}" data-key="${j.id}">
       <div class="name"><span class="dot ${jobStatusDot(j)}"></span>

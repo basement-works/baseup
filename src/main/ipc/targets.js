@@ -4,9 +4,10 @@ const { shell } = require("electron");
 const store = require("../../core/store");
 const oauth = require("../../core/oauth");
 const { withTimeout } = require("../../core/util");
-const { createTarget, decryptTarget, SECRET_FIELDS, CLOUD_TYPES } = require("../../core/targets");
+const { createTarget, targetFor, SECRET_FIELDS, CLOUD_TYPES } = require("../../core/targets");
 const { disconnect: smbDisconnect } = require("../../core/targets/smb");
 const { resetDriveCache } = require("../../core/targets/local");
+const { BACKUP_FILE } = require("../../core/restore-task");
 const { normalizeTarget, maskTarget } = require("../sanitize");
 const { showWindow } = require("../window");
 const { saveSettings } = require("./settings");
@@ -32,9 +33,7 @@ function targetFromPayload(payload = {}) {
     return createTarget(draft);
   }
   if (!payload.targetId) return createTarget(null);
-  const t = savedTarget(cfg, payload.targetId);
-  if (!t) throw new Error("Lokasi simpan tidak ditemukan.");
-  return createTarget(decryptTarget(t));
+  return targetFor(cfg, payload.targetId);
 }
 
 async function withTarget(payload, fn) {
@@ -96,15 +95,27 @@ module.exports = {
   },
   testTarget(payload) {
     const t0 = Date.now();
-    return withTarget(payload, async (t) => ({ ...(await t.test()), ms: Date.now() - t0 }));
+    return withTarget(payload, async (t) => ({ ok: true, ...(await t.test()), ms: Date.now() - t0 })).catch((e) => {
+      // form menawarkan "Percayai server ini" hanya untuk kasus ini
+      if (e.code === "HOST_KEY_CHANGED") return { ok: false, hostKeyChanged: true, error: e.message };
+      throw e;
+    });
   },
   // Isi sebuah folder di lokasi simpan; tanpa path = daftar drive/share/bucket.
+  // files: sertakan file backup di folder itu, terbaru lebih dulu.
   browse(payload) {
     return withTarget(payload, async (t) => {
       await t.prepare();
       if (!payload.path) return { path: "", roots: true, entries: await t.roots() };
       const entries = await t.list(payload.path);
-      return { path: payload.path, entries, space: await t.space(payload.path).catch(() => null) };
+      const files = !payload.files
+        ? []
+        : (await t.listFiles(payload.path))
+            .filter((f) => BACKUP_FILE.test(f.name))
+            .sort((a, b) => b.mtimeMs - a.mtimeMs)
+            .slice(0, 500)
+            .map((f) => ({ name: f.name, path: t.join(payload.path, f.name), size: f.size, mtimeMs: f.mtimeMs, kind: "file" }));
+      return { path: payload.path, entries, files, space: await t.space(payload.path).catch(() => null) };
     });
   },
   makeFolder(payload) {

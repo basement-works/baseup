@@ -15,7 +15,7 @@ const retentionField = (r, unitLabel) => `
     ${
       r.mode !== "none"
         ? `<div class="ig" style="margin-top:6px"><span class="muted">${r.mode === "count" ? "Simpan" : "Hapus yang lebih lama dari"}</span><input type="number" min="1" class="input" id="wz-retv" style="width:76px" data-bind="job.retention.value" data-t="num" value="${esc(r.value)}"/><span class="muted">${r.mode === "count" ? unitLabel : "hari"}</span></div>`
-        : `<div class="hint" style="margin-top:6px">Backup lama tidak pernah dihapus otomatis.</div>`
+        : ""
     }</div>`;
 
 // Enkripsi AES-256: password baru wajib dikonfirmasi; kosong = memakai yang tersimpan.
@@ -30,22 +30,25 @@ function encryptionError(j) {
 
 const encryptionFields = (j, db) => {
   const e = j.encryption;
-  return `${optRow("job.encryption.enabled", e.enabled, "Enkripsi file backup (AES-256)", `File ${db ? "menjadi .sql.zip" : ".zip"} berpassword; bisa dibuka Baseup, 7-Zip, atau WinRAR.`)}
+  return `${optRow("job.encryption.enabled", e.enabled, "Kunci dengan password", "Enkripsi AES-256. Bisa dibuka dengan 7-Zip atau WinRAR.")}
   ${
     e.enabled
       ? `<div class="enc-box"><div class="row">
           <div class="field"><label>Password${e.hasPassword ? ' <span class="muted">(kosongkan = tidak diubah)</span>' : ""}</label><input class="input" type="password" id="wz-encpw" data-bind="job.encryption.password" value="${esc(e.password || "")}" placeholder="${e.hasPassword ? "••••••••" : "minimal 8 karakter"}"/></div>
           <div class="field"><label>Ulangi password</label><input class="input" type="password" data-bind="job.encryption.again" value="${esc(e.again || "")}"/></div></div>
-        <div class="hint warn-t">${I("alert", "xs")}<span>Simpan password ini di tempat aman. Tanpa password, backup <b>tidak bisa dibuka sama sekali</b>, termasuk oleh Baseup.${db ? " Opsi .sql.gz diabaikan karena ZIP sudah terkompres." : " Nama file di dalam arsip tetap terlihat; isinya terenkripsi."}</span></div></div>`
+        <div class="hint warn-t">${I("alert", "xs")}<span>Tanpa password ini, backup <b>tidak bisa dibuka</b>.${db ? "" : " Nama file di dalam arsip tetap terlihat."}</span></div></div>`
       : ""
   }`;
 };
 
+// Opsi yang jarang diubah: tertutup sampai diminta.
+const advanced = (st, content) =>
+  `<button class="btn sm ghost adv" data-act="wz-adv" aria-expanded="${!!st.adv}">Opsi lanjutan${I("down", "xs")}</button>${st.adv ? `<div class="adv-b">${content()}</div>` : ""}`;
+
 // Verifikasi & coba ulang otomatis (dipakai wizard database dan folder)
 const reliabilityFields = (j, { verify = true } = {}) => `
-  <div class="lbl" style="margin:12px 0 8px">Keandalan</div>
-  ${verify ? optRow("job.verify", j.verify, "Verifikasi hasil backup", "File dibaca ulang dari lokasi simpan: isi ZIP dicek per file, dump SQL harus lengkap sampai akhir.") : ""}
-  <div class="opt"><div class="grow"><div class="t">Coba ulang otomatis bila gagal</div><div class="s">Berguna saat server atau jaringan terputus sebentar.</div></div>
+  ${verify ? optRow("job.verify", j.verify, "Verifikasi hasil backup", "File dibaca ulang setelah disimpan.") : ""}
+  <div class="opt"><div class="grow"><div class="t">Coba lagi bila gagal</div></div>
     <div class="ig"><select class="input" style="width:118px" data-bind="job.retry.count">${[0, 1, 2, 3, 5]
       .map((n) => `<option value="${n}" ${Number(j.retry.count) === n ? "selected" : ""}>${n ? `${n}× lagi` : "Tidak"}</option>`)
       .join("")}</select>${
@@ -104,6 +107,10 @@ function makeWizard({ title, steps, state, onSave, extraActions }) {
     actions: {
       "wz-step": (el) => tryGo(Number(el.dataset.i)) || null,
       "wz-next": () => tryGo(st.step + 1),
+      "wz-adv"() {
+        st.adv = !st.adv;
+        render();
+      },
       "wz-back"() {
         st.step--;
         render();
@@ -159,8 +166,8 @@ function summaryRow(k, v, step) {
 }
 const summaryEnd = (st) => `
   <div style="margin-top:14px">
-    ${optRow("job.enabled", st.job.enabled, "Aktifkan jadwal", "Jadwal yang dijeda tidak berjalan otomatis.")}
-    ${optRow("runNow", st.runNow, "Jalankan backup pertama sekarang", "Langsung uji setelah disimpan untuk memastikan semuanya berfungsi.")}
+    ${optRow("job.enabled", st.job.enabled, "Aktifkan jadwal", "")}
+    ${optRow("runNow", st.runNow, "Jalankan sekarang juga", "")}
   </div>`;
 const retText = (r, unit) => (r.mode === "count" ? `simpan ${r.value} ${unit}` : r.mode === "days" ? `simpan ${r.value} hari` : "simpan semua");
 

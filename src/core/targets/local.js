@@ -74,6 +74,17 @@ class LocalTarget {
       .map((d) => ({ name: d.name, path: path.join(dir, d.name), kind: "dir" }))
       .sort((a, b) => a.name.localeCompare(b.name, "id", { numeric: true, sensitivity: "base" }));
   }
+  // File di sebuah folder (dipakai saat memilih file backup untuk restore).
+  async listFiles(dir) {
+    const entries = (await fs.promises.readdir(dir, { withFileTypes: true })).filter((d) => d.isFile());
+    const out = await Promise.all(
+      entries.map(async (d) => {
+        const st = await fs.promises.stat(path.join(dir, d.name)).catch(() => null);
+        return st && { name: d.name, size: st.size, mtimeMs: st.mtimeMs };
+      }),
+    );
+    return out.filter(Boolean);
+  }
   async space(dir) {
     try {
       const s = await fs.promises.statfs(dir);

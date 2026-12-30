@@ -26,12 +26,11 @@ function scheduleEditor(s) {
           )
           .join("")}
         <button class="btn sm ghost" data-act="sc-time-add">${I("plus", "xs")}Tambah jam</button>
-      </div>
-      <div class="hint">Klik jam untuk mengubah. Bisa lebih dari satu jam per hari.</div></div>`;
-  const startField = (label, hint) =>
-    `<div class="field"><label>${label}</label><input type="datetime-local" class="input" style="max-width:240px" data-bind="job.schedule.startAt" data-t="dt" value="${toLocalInput(s.startAt)}"/><div class="hint">${hint}</div></div>`;
+      </div></div>`;
+  const startField = (label) =>
+    `<div class="field"><label>${label}</label><input type="datetime-local" class="input" style="max-width:240px" data-bind="job.schedule.startAt" data-t="dt" value="${toLocalInput(s.startAt)}"/></div>`;
   let detail = "";
-  if (t === "once") detail = startField("Waktu backup", "Backup dijalankan satu kali pada waktu ini.");
+  if (t === "once") detail = startField("Waktu backup");
   else if (t === "interval") {
     detail = `<div class="field"><label>Ulangi setiap</label>
         <div class="ig" style="max-width:260px"><input type="number" min="1" class="input" id="sc-every" data-bind="job.schedule.every" data-t="num" value="${esc(s.every)}"/>
@@ -41,15 +40,15 @@ function scheduleEditor(s) {
           ["days", "Hari"],
         ]
           .map(([v, l]) => `<option value="${v}" ${s.unit === v ? "selected" : ""}>${l}</option>`)
-          .join("")}</select></div></div>${startField("Mulai pada", "Backup pertama pada waktu ini, lalu berulang sesuai interval.")}`;
+          .join("")}</select></div></div>${startField("Mulai pada")}`;
   } else {
     if (t === "weekly") detail += `<div class="field"><label>Hari</label><div class="days">${DAY_ORDER.map((d) => `<button class="${(s.days || []).map(Number).includes(d) ? "on" : ""}" data-act="sc-day" data-d="${d}">${DAY_SHORT[d]}</button>`).join("")}</div></div>`;
     if (t === "monthly")
       detail += `<div class="field"><label>Tanggal</label><select class="input" style="max-width:200px" data-bind="job.schedule.dayOfMonth">
           ${Array.from({ length: 31 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${String(s.dayOfMonth) === String(n) ? "selected" : ""}>Tanggal ${n}</option>`).join("")}
           <option value="last" ${s.dayOfMonth === "last" ? "selected" : ""}>Hari terakhir bulan</option></select>
-          <div class="hint">Bila bulan tidak punya tanggal tsb (mis. 31), dijalankan di hari terakhir bulan itu.</div></div>`;
-    detail += times + startField("Mulai berlaku sejak", "Jadwal tidak berjalan sebelum waktu ini.");
+          <div class="hint">Bila tanggalnya tidak ada, dipakai hari terakhir bulan itu.</div></div>`;
+    detail += times + startField("Berlaku mulai");
   }
   const runs = Sched.upcoming(s, 5);
   return `
