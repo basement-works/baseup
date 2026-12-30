@@ -48,8 +48,9 @@ test("menu mobile memenuhi layar dan menutup setelah dipilih", async ({ page }, 
   await page.getByRole("button", { name: "Menu" }).click();
   const nav = page.locator("#mobile-nav");
   await expect(nav).toBeVisible();
-  const box = await nav.boundingBox();
-  expect(Math.round(box.y + box.height)).toBe(page.viewportSize().height);
+  // Ditunggu, karena menu masuk dengan animasi singkat.
+  const bottom = async () => { const b = await nav.boundingBox(); return Math.round(b.y + b.height); };
+  await expect.poll(bottom).toBe(page.viewportSize().height);
   await nav.getByRole("link", { name: "Changelog" }).click();
   await expect(page).toHaveURL(/\/en\/changelog$/);
   await expect(nav).toHaveCount(0);
